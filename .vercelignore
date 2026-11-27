@@ -1,0 +1,13 @@
+.local
+.agents
+.cache
+.config
+.vercel
+.env*
+node_modules
+**/node_modules
+**/dist
+android
+attached_assets
+generated-artifacts
+docs
