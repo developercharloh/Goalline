@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetAdminTipPackagesQueryKey,
@@ -18,7 +18,6 @@ type FixtureDraft = FixtureSuggestion & {
   packageId: string;
   selection: string;
   odds: string;
-  included: boolean;
 };
 
 function fixtureKey(fixture: Pick<FixtureSuggestion, "matchDate" | "kickoff" | "homeTeam" | "awayTeam">) {
@@ -33,11 +32,12 @@ export function AdminFixtureConfigurator({ packages }: { packages: AdminTipPacka
   const configure = useConfigureAdminFixtures();
   const updatePackage = useUpdateAdminTipPackage();
   const queryClient = useQueryClient();
+  const saveInProgress = useRef(false);
   const [lookaheadDays, setLookaheadDays] = useState(7);
   const [fixtures, setFixtures] = useState<FixtureDraft[]>([]);
-  const [totalOddsByPackage, setTotalOddsByPackage] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
-  const [savedCount, setSavedCount] = useState(0);
+  const [savingFixtureId, setSavingFixtureId] = useState<string | null>(null);
+  const [savedPackageByFixtureId, setSavedPackageByFixtureId] = useState<Record<string, string>>({});
   const defaultPackageId = useMemo(
     () => packages.find((pkg) => pkg.id === "weekly-premium-vip")?.id ?? packages[0]?.id ?? "",
     [packages],
@@ -46,29 +46,19 @@ export function AdminFixtureConfigurator({ packages }: { packages: AdminTipPacka
     () => new Set(packages.flatMap((pkg) => pkg.matches.map(fixtureKey))),
     [packages],
   );
-  const selectedCount = fixtures.filter((fixture) => fixture.included && !existingFixtureKeys.has(fixtureKey(fixture))).length;
-  const selectedByPackage = fixtures.reduce((groups, fixture) => {
-    if (fixture.included && !existingFixtureKeys.has(fixtureKey(fixture))) {
-      groups.set(fixture.packageId, [...(groups.get(fixture.packageId) ?? []), fixture]);
-    }
-    return groups;
-  }, new Map<string, FixtureDraft[]>());
-
   function loadFixtures() {
     setMessage("");
-    setSavedCount(0);
+    setSavedPackageByFixtureId({});
     configure.mutate({ data: { lookaheadDays } }, {
       onSuccess: (result) => {
-        setTotalOddsByPackage({});
         setFixtures(result.fixtures.map((fixture) => ({
           ...fixture,
           packageId: defaultPackageId,
           selection: isSelectionSupported(fixture.suggestedSelection) ? fixture.suggestedSelection : "",
           odds: "",
-          included: true,
         })));
         setMessage(result.fixtures.length
-          ? `${result.fixtures.length} upcoming fixtures loaded. Review selections and enter odds before saving.`
+          ? `${result.fixtures.length} upcoming fixtures loaded. Review each match and save it to a package individually.`
           : "No upcoming fixtures were found in this date range.");
       },
       onError: (error) => setMessage(adminErrMsg(error)),
@@ -81,80 +71,65 @@ export function AdminFixtureConfigurator({ packages }: { packages: AdminTipPacka
       : fixture));
   }
 
-  async function saveFixtures() {
+  async function saveFixture(fixture: FixtureDraft) {
+    if (saveInProgress.current) return;
     setMessage("");
-    const selected = fixtures.filter((fixture) =>
-      fixture.included && !existingFixtureKeys.has(fixtureKey(fixture)),
-    );
-    if (!selected.length) {
-      setMessage("Choose at least one new fixture to add.");
+    if (existingFixtureKeys.has(fixtureKey(fixture)) || savedPackageByFixtureId[fixture.fixtureId]) {
+      setMessage("This match has already been added to a package.");
       return;
     }
-    const invalid = selected.find((fixture) =>
-      !fixture.packageId || !fixture.selection || !Number.isFinite(Number(fixture.odds)) ||
-      Number(fixture.odds) < 1.01 || Number(fixture.odds) > 100_000,
-    );
-    if (invalid) {
-      setMessage("Enter a prediction and valid odds for every selected fixture.");
+    if (!fixture.packageId || !fixture.selection || !Number.isFinite(Number(fixture.odds)) ||
+      Number(fixture.odds) < 1.01 || Number(fixture.odds) > 100_000) {
+      setMessage("Choose a package and prediction, then enter valid odds for this match.");
       return;
     }
 
-    const grouped = new Map<string, FixtureDraft[]>();
-    for (const fixture of selected) {
-      grouped.set(fixture.packageId, [...(grouped.get(fixture.packageId) ?? []), fixture]);
-    }
-    const missingTotal = [...grouped.keys()].find((packageId) => {
-      const totalOdds = Number(totalOddsByPackage[packageId]);
-      return !Number.isFinite(totalOdds) || totalOdds < 1 || totalOdds > 1_000_000_000;
-    });
-    if (missingTotal) {
-      setMessage("Enter the overall odds for each package before saving.");
+    const pkg = packages.find((item) => item.id === fixture.packageId);
+    if (!pkg) {
+      setMessage("The selected VIP package could not be found. Reload and try again.");
       return;
     }
 
-    let completed = 0;
+    saveInProgress.current = true;
+    setSavingFixtureId(fixture.fixtureId);
     try {
-      for (const [packageId, additions] of grouped) {
-        const pkg = packages.find((item) => item.id === packageId);
-        if (!pkg) throw new Error("A selected VIP package could not be found. Reload and try again.");
-        const matches = [
-          ...pkg.matches.map((match) => ({
-            id: match.id,
-            matchDate: match.matchDate,
-            kickoff: match.kickoff,
-            homeTeam: match.homeTeam,
-            awayTeam: match.awayTeam,
-            selection: match.selection,
-            odds: match.odds,
-          })),
-          ...additions.map((fixture) => ({
-            matchDate: fixture.matchDate,
-            kickoff: fixture.kickoff,
-            homeTeam: fixture.homeTeam,
-            awayTeam: fixture.awayTeam,
-            selection: fixture.selection,
-            odds: Number(fixture.odds),
-          })),
-        ];
-        const input: AdminTipPackageInput = {
-          totalOdds: Number(totalOddsByPackage[packageId]),
-          stakeLevel: pkg.stakeLevel,
-          matches,
-        };
-        await updatePackage.mutateAsync({ id: packageId, data: input });
-        completed += additions.length;
-      }
+      const matches = [
+        ...pkg.matches.map((match) => ({
+          id: match.id,
+          matchDate: match.matchDate,
+          kickoff: match.kickoff,
+          homeTeam: match.homeTeam,
+          awayTeam: match.awayTeam,
+          selection: match.selection,
+          odds: match.odds,
+        })),
+        {
+          matchDate: fixture.matchDate,
+          kickoff: fixture.kickoff,
+          homeTeam: fixture.homeTeam,
+          awayTeam: fixture.awayTeam,
+          selection: fixture.selection,
+          odds: Number(fixture.odds),
+        },
+      ];
+      const input: AdminTipPackageInput = {
+        totalOdds: pkg.totalOdds,
+        stakeLevel: pkg.stakeLevel,
+        matches,
+      };
+      await updatePackage.mutateAsync({ id: pkg.id, data: input });
+      setSavedPackageByFixtureId((current) => ({ ...current, [fixture.fixtureId]: pkg.title }));
+      setMessage(`${fixture.homeTeam} vs ${fixture.awayTeam} saved to ${pkg.title}.`);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: getGetAdminTipPackagesQueryKey() }),
         queryClient.invalidateQueries({ queryKey: getGetTipsQueryKey() }),
         queryClient.invalidateQueries({ queryKey: getGetDashboardQueryKey() }),
       ]);
-      setSavedCount(completed);
-      setMessage(`${completed} fixture${completed === 1 ? "" : "s"} saved. Check the total odds and package before publishing.`);
     } catch (error) {
-      setMessage(completed
-        ? `${completed} fixture${completed === 1 ? "" : "s"} saved, but another package could not be updated. Reload and verify the saved fixtures. ${adminErrMsg(error)}`
-        : adminErrMsg(error));
+      setMessage(adminErrMsg(error));
+    } finally {
+      saveInProgress.current = false;
+      setSavingFixtureId(null);
     }
   }
 
@@ -164,7 +139,7 @@ export function AdminFixtureConfigurator({ packages }: { packages: AdminTipPacka
         <div>
           <h2 className="font-display text-xl font-extrabold">Configure upcoming fixtures</h2>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Load fixtures and initial prediction suggestions, then review the selection, enter match odds and overall package odds, and assign each game.
+            Load fixtures, review each prediction and odds, then save every match individually to the package you choose.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -222,21 +197,13 @@ export function AdminFixtureConfigurator({ packages }: { packages: AdminTipPacka
       ) : null}
       {fixtures.length > 0 && (
         <>
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-bold">{selectedCount} new fixture{selectedCount === 1 ? "" : "s"} selected</p>
-            <button
-              type="button"
-              onClick={() => void saveFixtures()}
-              disabled={updatePackage.isPending || selectedCount === 0}
-              className="btn-gold rounded-lg px-4 py-2.5 text-sm font-extrabold disabled:opacity-60"
-              data-testid="button-save-configured-fixtures"
-            >
-              {updatePackage.isPending ? "Saving fixtures…" : "Add selected to packages"}
-            </button>
-          </div>
+          <p className="mt-5 text-sm font-bold">Save matches one at a time</p>
           <div className="mt-4 grid gap-3">
             {fixtures.map((fixture) => {
-              const alreadyAdded = existingFixtureKeys.has(fixtureKey(fixture));
+              const savedPackage = packages.find((pkg) => pkg.matches.some((match) => fixtureKey(match) === fixtureKey(fixture)));
+              const alreadyAdded = existingFixtureKeys.has(fixtureKey(fixture)) || !!savedPackageByFixtureId[fixture.fixtureId];
+              const savedPackageTitle = savedPackageByFixtureId[fixture.fixtureId] ?? savedPackage?.title;
+              const isSaving = savingFixtureId === fixture.fixtureId;
               return (
                 <fieldset
                   key={fixture.fixtureId}
@@ -244,21 +211,16 @@ export function AdminFixtureConfigurator({ packages }: { packages: AdminTipPacka
                   data-testid={`configured-fixture-${fixture.fixtureId}`}
                 >
                   <div className="flex items-start gap-3">
-                    <input
-                      type="checkbox"
-                      checked={alreadyAdded ? false : fixture.included}
-                      disabled={alreadyAdded}
-                      onChange={(event) => updateFixture(fixture.fixtureId, { included: event.target.checked })}
-                      className="mt-1 h-4 w-4 accent-primary"
-                      aria-label={`Add ${fixture.homeTeam} versus ${fixture.awayTeam}`}
-                      data-testid={`checkbox-configured-fixture-${fixture.fixtureId}`}
-                    />
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-semibold text-muted-foreground">{fixture.competition} · {fixture.matchDate} · {fixture.kickoff} EAT</p>
                       <p className="mt-1 font-bold">{fixture.homeTeam} <span className="text-muted-foreground">vs</span> {fixture.awayTeam}</p>
                       <p className="mt-1 text-xs text-muted-foreground">{fixture.rationale}</p>
                     </div>
-                    {alreadyAdded && <span className="shrink-0 inline-flex items-center gap-1 text-xs font-bold text-win"><Check className="h-4 w-4" />Added</span>}
+                    {alreadyAdded && (
+                      <span className="shrink-0 inline-flex items-center gap-1 text-xs font-bold text-win">
+                        <Check className="h-4 w-4" />Saved{savedPackageTitle ? ` to ${savedPackageTitle}` : ""}
+                      </span>
+                    )}
                   </div>
                   {!alreadyAdded && (
                     <div className="grid gap-3 sm:grid-cols-3">
@@ -303,37 +265,25 @@ export function AdminFixtureConfigurator({ packages }: { packages: AdminTipPacka
                           data-testid={`input-configured-odds-${fixture.fixtureId}`}
                         />
                       </label>
+                      <div className="sm:col-span-3">
+                        <button
+                          type="button"
+                          onClick={() => void saveFixture(fixture)}
+                          disabled={!!savingFixtureId}
+                          className="btn-gold flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-extrabold disabled:opacity-60"
+                          data-testid={`button-save-configured-fixture-${fixture.fixtureId}`}
+                        >
+                          {isSaving && <LoaderCircle className="h-4 w-4 animate-spin" />}
+                          {isSaving ? "Saving match…" : `Save to ${packages.find((pkg) => pkg.id === fixture.packageId)?.title ?? "package"}`}
+                        </button>
+                      </div>
                     </div>
                   )}
                 </fieldset>
               );
             })}
           </div>
-          {selectedByPackage.size > 0 && (
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              {[...selectedByPackage.keys()].map((packageId) => {
-                const pkg = packages.find((item) => item.id === packageId);
-                if (!pkg) return null;
-                return (
-                  <label key={packageId} className="grid gap-1.5 text-xs font-semibold">
-                    {pkg.title} overall odds
-                    <input
-                      type="number"
-                      min="1"
-                      max="1000000000"
-                      step="0.01"
-                      value={totalOddsByPackage[packageId] ?? ""}
-                      onChange={(event) => setTotalOddsByPackage((current) => ({ ...current, [packageId]: event.target.value }))}
-                      placeholder="Enter checked total odds"
-                      className="rounded-lg border border-border bg-background/70 px-3 py-2.5 text-sm"
-                      data-testid={`input-configured-total-odds-${packageId}`}
-                    />
-                  </label>
-                );
-              })}
-            </div>
-          )}
-          {savedCount > 0 && <p className="mt-3 text-xs text-muted-foreground">Saved games now appear in the package editor below. Check total odds and stake level before publishing.</p>}
+          <p className="mt-3 text-xs text-muted-foreground">Each save adds only that match. Review package total odds separately in the package editor.</p>
         </>
       )}
     </section>
