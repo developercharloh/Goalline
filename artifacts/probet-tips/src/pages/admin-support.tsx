@@ -10,7 +10,7 @@ import {
 } from "@workspace/api-client-react";
 import type { SupportConversation, SupportMessage } from "@workspace/api-client-react";
 import { ErrorCard, Sk } from "@/components/app-shell";
-import { errMsg } from "@/lib/probet";
+import { adminErrMsg } from "@/lib/probet";
 
 function formatMessageTime(value: string) {
   return new Date(value).toLocaleString(undefined, {
@@ -79,7 +79,7 @@ export default function AdminSupportInbox() {
         void queryClient.invalidateQueries({ queryKey: getGetAdminSupportMessagesQueryKey(selectedId) });
         void queryClient.invalidateQueries({ queryKey: getGetAdminSupportConversationsQueryKey() });
       },
-      onError: (error) => setSendError(errMsg(error)),
+      onError: (error) => setSendError(adminErrMsg(error)),
     });
   }
 
@@ -92,7 +92,7 @@ export default function AdminSupportInbox() {
         </div>
         <div className="max-h-[60vh] space-y-2 overflow-y-auto p-3">
           {conversations.isLoading ? <Sk className="h-20" />
-            : conversations.error ? <ErrorCard message={errMsg(conversations.error)} onRetry={() => conversations.refetch()} />
+            : conversations.error ? <ErrorCard message={adminErrMsg(conversations.error)} onRetry={() => conversations.refetch()} />
               : (conversations.data ?? []).length === 0 ? <p className="rounded-xl bg-background/40 p-4 text-sm text-muted-foreground" data-testid="status-empty-support">No support messages yet.</p>
                 : conversations.data?.map((conversation: SupportConversation) => (
                   <button
@@ -127,7 +127,7 @@ export default function AdminSupportInbox() {
             </header>
             <div ref={scrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4" data-testid="admin-support-messages">
               {messages.isLoading ? <Sk className="h-24" />
-                : messages.error ? <ErrorCard message={errMsg(messages.error)} onRetry={() => messages.refetch()} />
+                : messages.error ? <ErrorCard message={adminErrMsg(messages.error)} onRetry={() => messages.refetch()} />
                   : messages.data?.map((message) => <MessageBubble key={message.id} message={message} />)}
             </div>
             <form onSubmit={send} className="border-t border-border p-3">

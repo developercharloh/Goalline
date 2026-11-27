@@ -169,6 +169,16 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/FixtureConfigureResult" }
+  /admin/live-scores:
+    get:
+      operationId: getAdminLiveScores
+      tags: [admin]
+      responses:
+        "200":
+          description: Latest available scores for admin-managed matches
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminLiveScoresResponse" }
   /admin/tip-packages/{id}:
     patch:
       operationId: updateAdminTipPackage
@@ -619,6 +629,24 @@ components:
           type: array
           items: { type: string }
         sourceNote: { type: string }
+    AdminLiveScore:
+      type: object
+      required: [tipEntryId, status, homeScore, awayScore, source, updatedAt]
+      properties:
+        tipEntryId: { type: string, format: uuid }
+        status: { type: string, enum: [upcoming, live, finished, unavailable] }
+        homeScore: { type: integer, minimum: 0, nullable: true }
+        awayScore: { type: integer, minimum: 0, nullable: true }
+        source: { type: string, enum: [OpenLigaDB, Football-Data.org], nullable: true }
+        updatedAt: { type: string, format: date-time, nullable: true }
+    AdminLiveScoresResponse:
+      type: object
+      required: [scores, checkedAt]
+      properties:
+        scores:
+          type: array
+          items: { $ref: "#/components/schemas/AdminLiveScore" }
+        checkedAt: { type: string, format: date-time }
     ReferralSummary:
       type: object
       required: [code, invitedCount, convertedCount, diamondsEarned]

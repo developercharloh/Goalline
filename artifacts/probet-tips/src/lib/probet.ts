@@ -13,7 +13,7 @@ export function money(n: number | undefined | null, currency = "KES") {
   return new Intl.NumberFormat("en-KE", { style: "currency", currency: currency || "KES" }).format(v);
 }
 
-export function errMsg(e: unknown): string {
+function rawErrMsg(e: unknown): string {
   if (!e) return "Something went wrong.";
   const anyE = e as { data?: unknown; message?: string };
   const d = anyE.data as { error?: string; message?: string } | string | null | undefined;
@@ -23,6 +23,22 @@ export function errMsg(e: unknown): string {
     if (d.message) return d.message;
   }
   return anyE.message || "Something went wrong.";
+}
+
+const PRIVATE_TECHNICAL_DETAILS = /\b(api|backend|database|provider|server|token|secret|stack trace|sql|neon|internal error|failed to fetch|network error|request failed|timed out|timeout|http\s*[45]\d\d|cashia|payhero|football-data|openligadb|clerk|constraint|schema|relation|column|duplicate key|econn|enotfound|referenceerror|typeerror|undefined)\b|does not exist/i;
+
+export function errMsg(e: unknown): string {
+  const value = e as { status?: number; response?: { status?: number } } | null;
+  const status = value?.status ?? value?.response?.status;
+  const message = rawErrMsg(e);
+  if ((typeof status === "number" && status >= 500) || PRIVATE_TECHNICAL_DETAILS.test(message)) {
+    return "We couldn’t complete that request. Please try again shortly.";
+  }
+  return message;
+}
+
+export function adminErrMsg(e: unknown): string {
+  return rawErrMsg(e);
 }
 
 export function invalidateMoney(qc: QueryClient) {

@@ -11,7 +11,7 @@ import {
   type FixtureSuggestion,
 } from "@workspace/api-client-react";
 import { Check, LoaderCircle, RefreshCw } from "lucide-react";
-import { errMsg } from "@/lib/probet";
+import { adminErrMsg } from "@/lib/probet";
 import { matchSelectionGroups } from "@/lib/match-selections";
 
 type FixtureDraft = FixtureSuggestion & {
@@ -71,7 +71,7 @@ export function AdminFixtureConfigurator({ packages }: { packages: AdminTipPacka
           ? `${result.fixtures.length} upcoming fixtures loaded. Review selections and enter odds before saving.`
           : "No upcoming fixtures were found in this date range.");
       },
-      onError: (error) => setMessage(errMsg(error)),
+      onError: (error) => setMessage(adminErrMsg(error)),
     });
   }
 
@@ -153,8 +153,8 @@ export function AdminFixtureConfigurator({ packages }: { packages: AdminTipPacka
       setMessage(`${completed} fixture${completed === 1 ? "" : "s"} saved. Check the total odds and package before publishing.`);
     } catch (error) {
       setMessage(completed
-        ? `${completed} fixture${completed === 1 ? "" : "s"} saved, but another package could not be updated. Reload and verify the saved fixtures. ${errMsg(error)}`
-        : errMsg(error));
+        ? `${completed} fixture${completed === 1 ? "" : "s"} saved, but another package could not be updated. Reload and verify the saved fixtures. ${adminErrMsg(error)}`
+        : adminErrMsg(error));
     }
   }
 
@@ -195,7 +195,7 @@ export function AdminFixtureConfigurator({ packages }: { packages: AdminTipPacka
         Suggestions are estimates from current league position and recent form, not guarantees. Review every prediction and price before publishing.
       </p>
       <p className="mt-3 text-xs text-muted-foreground">
-        OpenLigaDB supplies fixtures for supported leagues without a token. Optional Football-Data.org standings can add wider coverage and initial suggestions.
+        OpenLigaDB supplies fixtures and recent results for supported leagues without a token. Optional Football-Data.org can add wider coverage and standings-based suggestions.
       </p>
       {message && (
         <p

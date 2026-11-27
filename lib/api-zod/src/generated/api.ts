@@ -314,6 +314,25 @@ export const ConfigureAdminFixturesResponse = zod.object({
 })
 
 
+export const getAdminLiveScoresResponseScoresItemHomeScoreMin = 0;
+
+export const getAdminLiveScoresResponseScoresItemAwayScoreMin = 0;
+
+
+
+export const GetAdminLiveScoresResponse = zod.object({
+  "scores": zod.array(zod.object({
+  "tipEntryId": zod.string().uuid(),
+  "status": zod.enum(['upcoming', 'live', 'finished', 'unavailable']),
+  "homeScore": zod.number().int().min(getAdminLiveScoresResponseScoresItemHomeScoreMin).nullable(),
+  "awayScore": zod.number().int().min(getAdminLiveScoresResponseScoresItemAwayScoreMin).nullable(),
+  "source": zod.union([zod.literal('OpenLigaDB'),zod.literal('Football-Data.org'),zod.literal(null)]).nullable(),
+  "updatedAt": zod.coerce.date().nullable()
+})),
+  "checkedAt": zod.coerce.date()
+})
+
+
 export const updateAdminTipPackagePathIdMax = 100;
 
 

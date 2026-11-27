@@ -55,6 +55,31 @@ export const matchSelectionGroups = [
       { value: "Half-time: Away win", label: "Away win" },
     ],
   },
+  {
+    label: "Correct score",
+    options: [
+      "0-0", "1-0", "0-1", "1-1", "2-0", "0-2", "2-1", "1-2",
+      "2-2", "3-0", "0-3", "3-1", "1-3", "3-2", "2-3", "3-3",
+    ].map((score) => ({ value: `Correct score: ${score}`, label: score })),
+  },
+  {
+    label: "Half-time / full-time",
+    options: ["1/1", "1/X", "1/2", "X/1", "X/X", "X/2", "2/1", "2/X", "2/2"]
+      .map((result) => ({ value: `HT/FT: ${result}`, label: result })),
+  },
+  {
+    label: "Half-time correct score",
+    options: ["0-0", "1-0", "0-1", "1-1", "2-0", "0-2", "2-1", "1-2", "2-2"]
+      .map((score) => ({ value: `Half-time correct score: ${score}`, label: score })),
+  },
+  {
+    label: "Multi-score",
+    options: [
+      { value: "Multi-score: home win (1-0, 2-0, 2-1)", label: "Home win (1-0, 2-0, 2-1)" },
+      { value: "Multi-score: draw (0-0, 1-1, 2-2)", label: "Draw (0-0, 1-1, 2-2)" },
+      { value: "Multi-score: away win (0-1, 0-2, 1-2)", label: "Away win (0-1, 0-2, 1-2)" },
+    ],
+  },
 ] as const;
 
 const presetSelections = new Set(matchSelectionGroups.flatMap((group) => group.options.map((option) => option.value)));

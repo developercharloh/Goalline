@@ -8,7 +8,7 @@ import type { ManualDeposit } from "@workspace/api-client-react";
 import { AlertTriangle, Inbox, LogIn, ShieldAlert } from "lucide-react";
 import { AppShell, ErrorCard, PageHeader, Sk } from "@/components/app-shell";
 import { StatusPill } from "@/components/manual-deposits";
-import { errMsg, fmtDate, invalidateMoney, money } from "@/lib/probet";
+import { adminErrMsg, fmtDate, invalidateMoney, money } from "@/lib/probet";
 
 type Filter = "pending" | "all";
 
@@ -32,7 +32,7 @@ export default function DepositReviewsPage() {
               <Link href="/wallet" className="rounded-xl px-5 py-2.5 font-bold border border-border" data-testid="link-reviews-wallet">Back to wallet</Link>
             </div>
           </div>
-        ) : q.error ? <ErrorCard message={errMsg(q.error)} onRetry={() => q.refetch()} /> : (
+        ) : q.error ? <ErrorCard message={adminErrMsg(q.error)} onRetry={() => q.refetch()} /> : (
           <>
             <div className="mb-4 inline-flex rounded-xl bg-secondary p-1">
               {(["pending", "all"] as const).map((f) => (
@@ -107,7 +107,7 @@ function ReviewCard({ d }: { d: ManualDeposit }) {
             <input type="checkbox" checked={verified} onChange={(e) => { setVerified(e.target.checked); setConfirming(false); }} disabled={review.isPending} className="mt-0.5 h-4 w-4 accent-[hsl(142_72%_45%)]" data-testid={`checkbox-verified-${d.id}`} />
             I matched this receipt on the Safaricom merchant statement.
           </label>
-          {(err || review.error) && <p className="text-sm text-loss" role="alert" data-testid={`text-review-error-${d.id}`}>{err || errMsg(review.error)}</p>}
+          {(err || review.error) && <p className="text-sm text-loss" role="alert" data-testid={`text-review-error-${d.id}`}>{err || adminErrMsg(review.error)}</p>}
           {confirming && <p className="text-sm font-semibold text-win" data-testid={`text-confirm-approve-${d.id}`}>Credit {money(d.amount)} to this wallet? This cannot be undone here.</p>}
           <div className="flex gap-2">
             {confirming ? (

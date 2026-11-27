@@ -313,6 +313,51 @@ export interface FixtureConfigureResult {
   sourceNote: string;
 }
 
+export type AdminLiveScoreStatus = typeof AdminLiveScoreStatus[keyof typeof AdminLiveScoreStatus];
+
+
+export const AdminLiveScoreStatus = {
+  upcoming: 'upcoming',
+  live: 'live',
+  finished: 'finished',
+  unavailable: 'unavailable',
+} as const;
+
+/**
+ * @nullable
+ */
+export type AdminLiveScoreSource = typeof AdminLiveScoreSource[keyof typeof AdminLiveScoreSource] | null;
+
+
+export const AdminLiveScoreSource = {
+  OpenLigaDB: 'OpenLigaDB',
+  'Football-Dataorg': 'Football-Data.org',
+} as const;
+
+export interface AdminLiveScore {
+  tipEntryId: string;
+  status: AdminLiveScoreStatus;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  homeScore: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  awayScore: number | null;
+  /** @nullable */
+  source: AdminLiveScoreSource;
+  /** @nullable */
+  updatedAt: string | null;
+}
+
+export interface AdminLiveScoresResponse {
+  scores: AdminLiveScore[];
+  checkedAt: string;
+}
+
 export interface ReferralSummary {
   /**
      * @minLength 16

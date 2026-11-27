@@ -17,6 +17,7 @@ import {
   UpdateAdminUserBody,
   UpdateAdminUserParams,
   UpdateAdminUserResponse,
+  GetAdminLiveScoresResponse,
   GetAdminSupportConversationsResponse,
   GetAdminSupportMessagesParams,
   GetAdminSupportMessagesResponse,
@@ -28,8 +29,8 @@ import { randomUUID } from "node:crypto";
 import { publicAccount } from "../lib/account-session.js";
 import { ensureTipCatalogSeed, vipPackageMetadata, vipTipPackageIds } from "../lib/tip-catalog.js";
 import { requireAdmin } from "../lib/admin-access.js";
-import { configureUpcomingFixtures, FixtureProviderError } from "../lib/football-data.js";
-import { configureOpenLigaDbFixtures } from "../lib/openligadb.js";
+import { configureUpcomingFixtures, FixtureProviderError, getFootballDataLiveScores, type FootballDataLiveScore } from "../lib/football-data.js";
+import { configureOpenLigaDbFixtures, getOpenLigaDbLiveScores, type MatchScoreTarget, type MatchScoreUpdate } from "../lib/openligadb.js";
 
 const router: IRouter = Router();
 const fixtureConfigureLimit = rateLimit({
@@ -38,6 +39,13 @@ const fixtureConfigureLimit = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: "Please wait before configuring fixtures again." },
+});
+const liveScoreRefreshLimit = rateLimit({
+  windowMs: 60_000,
+  limit: 2,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Please wait before refreshing scores again." },
 });
 
 class MatchSetChangedError extends Error {}
@@ -251,6 +259,65 @@ router.patch("/admin/users/:id", async (req, res): Promise<void> => {
 router.get("/admin/tip-packages", async (_req, res): Promise<void> => {
   await ensureTipCatalogSeed();
   res.json(GetAdminTipPackagesResponse.parse(await packagesWithEntries()));
+});
+
+router.get("/admin/live-scores", liveScoreRefreshLimit, async (req, res): Promise<void> => {
+  await ensureTipCatalogSeed();
+  const rows = await db.select().from(tipEntries)
+    .where(inArray(tipEntries.packageId, vipTipPackageIds));
+  const targets: MatchScoreTarget[] = rows.flatMap((entry) => {
+    if (!entry.matchDate || !entry.kickoff || !entry.homeTeam || !entry.awayTeam) return [];
+    return [{
+      id: entry.id,
+      matchDate: entry.matchDate,
+      kickoff: entry.kickoff.slice(0, 5),
+      homeTeam: entry.homeTeam,
+      awayTeam: entry.awayTeam,
+    }];
+  });
+  const scoreWindowStart = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const scoreWindowEnd = Date.now() + 14 * 24 * 60 * 60 * 1000;
+  const providerTargets = targets.filter((target) => {
+    const kickoffAt = Date.parse(`${target.matchDate}T${target.kickoff}:00+03:00`);
+    return Number.isFinite(kickoffAt) && kickoffAt >= scoreWindowStart && kickoffAt <= scoreWindowEnd;
+  });
+
+  const openLigaPromise = getOpenLigaDbLiveScores(providerTargets).catch((error: unknown) => {
+    req.log.warn({ error }, "OpenLigaDB score refresh failed");
+    return new Map<string, MatchScoreUpdate>();
+  });
+  const token = process.env.FOOTBALL_DATA_API_TOKEN?.trim();
+  const footballDataPromise: Promise<Map<string, FootballDataLiveScore>> = token
+    ? getFootballDataLiveScores(token, providerTargets).catch((error: unknown) => {
+        req.log.warn({ error }, "Football-Data.org score refresh failed");
+        return new Map<string, FootballDataLiveScore>();
+      })
+    : Promise.resolve(new Map<string, FootballDataLiveScore>());
+  const [openLigaScores, footballDataScores] = await Promise.all([openLigaPromise, footballDataPromise]);
+  const checkedAt = new Date();
+  const scores = targets.map((target) => {
+    const footballDataScore = footballDataScores.get(target.id);
+    const openLigaScore = openLigaScores.get(target.id);
+    const liveScore = footballDataScore?.status === "live" || footballDataScore?.status === "finished"
+      ? footballDataScore
+      : openLigaScore ?? footballDataScore;
+    const kickoffAt = Date.parse(`${target.matchDate}T${target.kickoff}:00+03:00`);
+    const status = liveScore?.status
+      ?? (Number.isFinite(kickoffAt) && kickoffAt > checkedAt.getTime() ? "upcoming" : "unavailable");
+    return {
+      tipEntryId: target.id,
+      status,
+      homeScore: liveScore?.homeScore ?? null,
+      awayScore: liveScore?.awayScore ?? null,
+      source: liveScore?.source ?? null,
+      updatedAt: liveScore?.updatedAt ?? null,
+    };
+  });
+
+  res.json(GetAdminLiveScoresResponse.parse({
+    scores,
+    checkedAt: checkedAt.toISOString(),
+  }));
 });
 
 router.post("/admin/fixtures/configure", fixtureConfigureLimit, async (req, res): Promise<void> => {

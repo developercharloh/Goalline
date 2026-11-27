@@ -7,6 +7,7 @@ import { z } from "zod";
 import {
   getGetDashboardQueryKey,
   getGetAdminTipPackagesQueryKey,
+  useGetAdminLiveScores,
   getGetAdminUsersQueryKey,
   getGetTipsQueryKey,
   useGetAdminTipPackages,
@@ -17,14 +18,15 @@ import {
   useUpdateAdminUser,
   type AdminTipPackage,
   type AdminTipPackageInput,
+  type AdminLiveScore,
   type AdminUser,
   type MatchResult,
 } from "@workspace/api-client-react";
-import { Check, CircleCheck, CircleX, Clock3, Search, Shield, Users, Gem, Plus, Trash2, Headset } from "lucide-react";
+import { Check, CircleCheck, CircleX, Clock3, Search, Shield, Users, Gem, Plus, Trash2, Headset, RefreshCw } from "lucide-react";
 import { AppShell, ErrorCard, PageHeader, Sk } from "@/components/app-shell";
 import AdminSupportInbox from "@/pages/admin-support";
 import { Form } from "@/components/ui/form";
-import { errMsg } from "@/lib/probet";
+import { adminErrMsg } from "@/lib/probet";
 import { AdminFixtureConfigurator } from "@/pages/admin-fixture-configurator";
 import {
   CUSTOM_MATCH_SELECTION,
@@ -93,11 +95,13 @@ function MatchResultControls({
   result,
   homeTeam,
   awayTeam,
+  liveScore,
 }: {
   id: string;
   result: MatchResult;
   homeTeam: string;
   awayTeam: string;
+  liveScore?: AdminLiveScore;
 }) {
   const updateResult = useUpdateAdminTipEntryResult();
   const queryClient = useQueryClient();
@@ -111,12 +115,22 @@ function MatchResultControls({
         void queryClient.invalidateQueries({ queryKey: getGetTipsQueryKey() });
         void queryClient.invalidateQueries({ queryKey: getGetDashboardQueryKey() });
       },
-      onError: (error: unknown) => setMessage(errMsg(error)),
+      onError: (error: unknown) => setMessage(adminErrMsg(error)),
     });
   }
 
   const ResultIcon = result === "won" ? CircleCheck : result === "lost" ? CircleX : Clock3;
   const resultLabel = result === "won" ? "Won" : result === "lost" ? "Lost" : "Pending";
+  const scoreLabel = liveScore?.homeScore != null && liveScore.awayScore != null
+    ? `${liveScore.homeScore}–${liveScore.awayScore}`
+    : null;
+  const liveStatusLabel = liveScore?.status === "live"
+    ? scoreLabel ? `Live · ${scoreLabel}` : "In progress · score pending"
+    : liveScore?.status === "finished"
+      ? scoreLabel ? `Full time · ${scoreLabel}` : "Match finished · score unavailable"
+      : liveScore?.status === "upcoming"
+        ? "Upcoming · monitoring starts at kickoff"
+        : liveScore ? "No score update is available" : null;
 
   return (
     <div className="mt-3 grid gap-2 border-t border-border pt-3" data-testid={`match-result-controls-${id}`}>
@@ -135,6 +149,16 @@ function MatchResultControls({
           {resultLabel}
         </span>
       </div>
+      {liveStatusLabel && (
+        <p
+          className={`text-xs ${liveScore?.status === "live" ? "font-bold text-primary" : "text-muted-foreground"}`}
+          role="status"
+          data-testid={`text-live-score-${id}`}
+        >
+          {liveStatusLabel}
+          {liveScore?.source && <span> · {liveScore.source}</span>}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -179,7 +203,7 @@ function MatchResultControls({
   );
 }
 
-function PackageEditor({ pkg }: { pkg: AdminTipPackage }) {
+function PackageEditor({ pkg, liveScores }: { pkg: AdminTipPackage; liveScores: Map<string, AdminLiveScore> }) {
   const update = useUpdateAdminTipPackage();
   const queryClient = useQueryClient();
   const [formMessage, setFormMessage] = useState("");
@@ -223,7 +247,7 @@ function PackageEditor({ pkg }: { pkg: AdminTipPackage }) {
         });
         setFormMessage("Package matches saved.");
       },
-      onError: (error: unknown) => setFormMessage(errMsg(error)),
+      onError: (error: unknown) => setFormMessage(adminErrMsg(error)),
     });
   }
 
@@ -311,6 +335,7 @@ function PackageEditor({ pkg }: { pkg: AdminTipPackage }) {
                     result={savedMatch.result}
                     homeTeam={savedMatch.homeTeam}
                     awayTeam={savedMatch.awayTeam}
+                    liveScore={liveScores.get(savedMatch.id)}
                   />
                 ) : (
                   <p className="mt-3 border-t border-border pt-3 text-xs text-muted-foreground">Save this match before recording its result.</p>
@@ -345,13 +370,46 @@ function PackageEditor({ pkg }: { pkg: AdminTipPackage }) {
 
 function PackageManager() {
   const packages = useGetAdminTipPackages();
+  const liveScores = useGetAdminLiveScores({
+    query: {
+      refetchInterval: 60_000,
+      refetchIntervalInBackground: false,
+      refetchOnWindowFocus: true,
+      refetchOnMount: "always",
+      retry: false,
+    },
+  });
+  const scoreById = useMemo(
+    () => new Map((liveScores.data?.scores ?? []).map((score) => [score.tipEntryId, score])),
+    [liveScores.data],
+  );
   const [editingId, setEditingId] = useState<string | null>(null);
   const editor = packages.data?.find((pkg) => pkg.id === editingId) ?? null;
   if (packages.isLoading) return <div className="grid gap-4 md:grid-cols-2"><Sk className="h-64" /><Sk className="h-64" /></div>;
-  if (packages.error) return <ErrorCard message={errMsg(packages.error)} onRetry={() => packages.refetch()} />;
+  if (packages.error) return <ErrorCard message={adminErrMsg(packages.error)} onRetry={() => packages.refetch()} />;
 
   return (
     <>
+      <section className="glass mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4" data-testid="admin-live-score-refresh">
+        <div>
+          <h2 className="font-bold">Live match scores</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Refreshes every minute while this page is open.
+            {liveScores.data?.checkedAt && ` Last checked ${new Date(liveScores.data.checkedAt).toLocaleTimeString("en-KE", { hour: "2-digit", minute: "2-digit" })}.`}
+          </p>
+          {liveScores.error && <p className="mt-1 text-xs text-muted-foreground" role="status">Score updates are temporarily unavailable. Try again shortly.</p>}
+        </div>
+        <button
+          type="button"
+          onClick={() => void liveScores.refetch()}
+          disabled={liveScores.isFetching}
+          className="btn-blue flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-bold disabled:opacity-60"
+          data-testid="button-refresh-live-scores"
+        >
+          <RefreshCw className={`h-4 w-4 ${liveScores.isFetching ? "animate-spin" : ""}`} />
+          {liveScores.isFetching ? "Refreshing…" : "Refresh scores"}
+        </button>
+      </section>
       <AdminFixtureConfigurator packages={packages.data ?? []} />
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.9fr)]">
       <section className="glass rounded-3xl p-5 md:p-6">
@@ -379,7 +437,7 @@ function PackageManager() {
       </section>
       <section className="glass rounded-3xl p-5 md:p-6">
         {editor ? (
-          <PackageEditor key={editor.id} pkg={editor} />
+          <PackageEditor key={editor.id} pkg={editor} liveScores={scoreById} />
         ) : (
           <div className="grid min-h-72 place-items-center text-center">
             <div><Gem className="mx-auto h-10 w-10 text-primary" /><h2 className="mt-3 font-display text-xl font-extrabold">Choose a package</h2><p className="mt-1 max-w-sm text-sm text-muted-foreground">Add fixtures, enter the total odds, and select a stake level.</p></div>
@@ -425,7 +483,7 @@ function UserManager() {
         queryClient.invalidateQueries({ queryKey: getGetAdminUsersQueryKey({ q: query }) });
         setEditing(null);
       },
-      onError: (error) => setSaveMessage(errMsg(error)),
+      onError: (error) => setSaveMessage(adminErrMsg(error)),
     });
   }
 
@@ -440,7 +498,7 @@ function UserManager() {
           </label>
           <button className="btn-blue rounded-xl px-4 font-bold" data-testid="button-admin-user-search">Search</button>
         </form>
-        {users.isLoading ? <Sk className="h-32" /> : users.error ? <ErrorCard message={errMsg(users.error)} onRetry={() => users.refetch()} /> : (
+        {users.isLoading ? <Sk className="h-32" /> : users.error ? <ErrorCard message={adminErrMsg(users.error)} onRetry={() => users.refetch()} /> : (
           <div className="space-y-2" data-testid="list-admin-users">
             {(users.data ?? []).length === 0 ? <p className="rounded-xl bg-background/40 p-4 text-sm text-muted-foreground">No matching accounts.</p>
               : users.data?.map((user) => (
@@ -481,7 +539,7 @@ export default function AdminPage() {
   const heading = useMemo(() => tab === "tips" ? "Tips" : tab === "users" ? "Profiles" : "Support", [tab]);
 
   if (auth.isLoading) return <AppShell adminPortal><Sk className="h-20" /></AppShell>;
-  if (auth.error) return <AppShell adminPortal><ErrorCard message={errMsg(auth.error)} onRetry={() => auth.refetch()} /></AppShell>;
+  if (auth.error) return <AppShell adminPortal><ErrorCard message={adminErrMsg(auth.error)} onRetry={() => auth.refetch()} /></AppShell>;
   if (!auth.data?.account) return <Redirect to="/sign-in?returnTo=%2Fadmin" />;
   if (auth.data.account.role !== "admin") {
     return <AppShell title="Admin access" adminPortal><div className="glass max-w-xl rounded-3xl p-8 text-center"><Shield className="mx-auto h-10 w-10 text-gold" /><h1 className="font-display text-2xl font-extrabold mt-3">Admin access required</h1><p className="mt-2 text-sm text-muted-foreground">Your account cannot manage users or tip packages.</p><a href={`${USER_APP_URL}/profile`} className="btn-blue inline-block mt-5 rounded-xl px-5 py-2.5 font-bold">Open user profile</a></div></AppShell>;

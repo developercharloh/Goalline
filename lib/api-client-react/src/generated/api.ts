@@ -27,6 +27,7 @@ import type {
 import type {
   AccountLinkResult,
   AdminBootstrapInput,
+  AdminLiveScoresResponse,
   AdminMatchResult,
   AdminTipPackage,
   AdminTipPackageInput,
@@ -1011,6 +1012,101 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getConfigureAdminFixturesMutationOptions(options), queryClient);
     }
+
+export const getGetAdminLiveScoresUrl = () => {
+
+
+
+
+  return `/api/admin/live-scores`
+}
+
+export const getAdminLiveScores = async ( options?: Parameters<typeof customFetch>[1]): Promise<AdminLiveScoresResponse> => {
+
+  return customFetch<AdminLiveScoresResponse>(getGetAdminLiveScoresUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminLiveScoresQueryKey = () => {
+    return [
+    `/api/admin/live-scores`
+    ] as const;
+    }
+
+
+export const getGetAdminLiveScoresQueryOptions = <TData = Awaited<ReturnType<typeof getAdminLiveScores>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminLiveScores>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminLiveScoresQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminLiveScores>>> = ({ signal }) => getAdminLiveScores({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminLiveScores>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAdminLiveScoresQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminLiveScores>>>
+export type GetAdminLiveScoresQueryError = ErrorType<unknown>
+
+
+export function useGetAdminLiveScores<TData = Awaited<ReturnType<typeof getAdminLiveScores>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminLiveScores>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminLiveScores>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminLiveScores>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminLiveScores<TData = Awaited<ReturnType<typeof getAdminLiveScores>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminLiveScores>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminLiveScores>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminLiveScores>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminLiveScores<TData = Awaited<ReturnType<typeof getAdminLiveScores>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminLiveScores>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetAdminLiveScores<TData = Awaited<ReturnType<typeof getAdminLiveScores>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminLiveScores>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAdminLiveScoresQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getUpdateAdminTipPackageUrl = (id: string,) => {
 

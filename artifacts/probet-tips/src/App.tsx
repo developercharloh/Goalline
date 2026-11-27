@@ -262,9 +262,9 @@ function WalletRoute() {
         setLinkState(data.linked ? "linked" : "empty");
         setMessage(data.linked ? "Your browser wallet is now saved to this account." : data.message || "Your account wallet is ready.");
         await queryClient.invalidateQueries();
-      } catch (error) {
+      } catch {
         setLinkState("error");
-        setMessage(error instanceof Error ? error.message : "Could not link this wallet.");
+        setMessage("Your wallet could not be linked right now. Please try again shortly.");
       }
     })();
   }, [session?.account, queryClient, setLocation]);
