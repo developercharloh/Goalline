@@ -42,6 +42,38 @@ test("OpenLigaDB fixtures are filtered by the selected window and converted to N
   });
 });
 
+test("OpenLigaDB exact-date filtering uses Nairobi calendar dates", () => {
+  const now = new Date("2026-11-26T18:00:00.000Z");
+  const fixtures = normalizeOpenLigaMatches("bl1", [
+    {
+      matchID: 201,
+      matchDateTimeUTC: "2026-11-26T21:30:00.000Z",
+      matchIsFinished: false,
+      team1: { teamName: "Selected Day Home" },
+      team2: { teamName: "Selected Day Away" },
+    },
+    {
+      matchID: 202,
+      matchDateTimeUTC: "2026-11-26T20:30:00.000Z",
+      matchIsFinished: false,
+      team1: { teamName: "Previous Day Home" },
+      team2: { teamName: "Previous Day Away" },
+    },
+    {
+      matchID: 203,
+      matchDateTimeUTC: "2026-11-27T21:30:00.000Z",
+      matchIsFinished: false,
+      team1: { teamName: "Next Day Home" },
+      team2: { teamName: "Next Day Away" },
+    },
+  ], { mode: "date", matchDate: "2026-11-27" }, now);
+
+  assert.equal(fixtures.length, 1);
+  assert.equal(fixtures[0].fixtureId, "openligadb:bl1:201");
+  assert.equal(fixtures[0].matchDate, "2026-11-27");
+  assert.equal(fixtures[0].kickoff, "00:30");
+});
+
 test("OpenLigaDB malformed fixtures are skipped safely", () => {
   const fixtures = normalizeOpenLigaMatches("bl1", [{
     matchID: 1,

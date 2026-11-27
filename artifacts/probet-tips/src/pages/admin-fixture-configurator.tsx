@@ -28,12 +28,25 @@ function isSelectionSupported(selection: string | null): selection is string {
   return !!selection && matchSelectionGroups.some((group) => group.options.some((option) => option.value === selection));
 }
 
+function todayInNairobi(): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Nairobi",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
 export function AdminFixtureConfigurator({ packages }: { packages: AdminTipPackage[] }) {
   const configure = useConfigureAdminFixtures();
   const updatePackage = useUpdateAdminTipPackage();
   const queryClient = useQueryClient();
   const saveInProgress = useRef(false);
+  const [filterMode, setFilterMode] = useState<"lookahead" | "date">("lookahead");
   const [lookaheadDays, setLookaheadDays] = useState(7);
+  const [matchDate, setMatchDate] = useState(todayInNairobi);
   const [fixtures, setFixtures] = useState<FixtureDraft[]>([]);
   const [message, setMessage] = useState("");
   const [savingFixtureId, setSavingFixtureId] = useState<string | null>(null);
@@ -49,7 +62,10 @@ export function AdminFixtureConfigurator({ packages }: { packages: AdminTipPacka
   function loadFixtures() {
     setMessage("");
     setSavedPackageByFixtureId({});
-    configure.mutate({ data: { lookaheadDays } }, {
+    const filter = filterMode === "date"
+      ? { mode: "date" as const, matchDate }
+      : { mode: "lookahead" as const, lookaheadDays };
+    configure.mutate({ data: filter }, {
       onSuccess: (result) => {
         setFixtures(result.fixtures.map((fixture) => ({
           ...fixture,
@@ -58,8 +74,12 @@ export function AdminFixtureConfigurator({ packages }: { packages: AdminTipPacka
           odds: "",
         })));
         setMessage(result.fixtures.length
-          ? `${result.fixtures.length} upcoming fixtures loaded. Review each match and save it to a package individually.`
-          : "No upcoming fixtures were found in this date range.");
+          ? filter.mode === "date"
+            ? `${result.fixtures.length} upcoming fixtures loaded for ${matchDate}. Review each match and save it individually.`
+            : `${result.fixtures.length} upcoming fixtures loaded. Review each match and save it individually.`
+          : filter.mode === "date"
+            ? `No upcoming fixtures were found for ${matchDate}.`
+            : "No upcoming fixtures were found in this date range.");
       },
       onError: (error) => setMessage(adminErrMsg(error)),
     });
@@ -144,20 +164,46 @@ export function AdminFixtureConfigurator({ packages }: { packages: AdminTipPacka
         </div>
         <div className="flex flex-wrap gap-2">
           <label className="grid gap-1 text-xs font-semibold">
-            Look ahead
+            Filter fixtures by
             <select
-              value={lookaheadDays}
-              onChange={(event) => setLookaheadDays(Number(event.target.value))}
+              value={filterMode}
+              onChange={(event) => setFilterMode(event.target.value as "lookahead" | "date")}
               className="rounded-lg border border-border bg-background/70 px-3 py-2.5 text-sm"
-              data-testid="select-fixture-lookahead"
+              data-testid="select-fixture-filter-mode"
             >
-              {[3, 7, 14].map((days) => <option key={days} value={days}>{days} days</option>)}
+              <option value="lookahead">Look-ahead period</option>
+              <option value="date">Specific date</option>
             </select>
           </label>
+          {filterMode === "date" ? (
+            <label className="grid gap-1 text-xs font-semibold">
+              Match date
+              <input
+                type="date"
+                value={matchDate}
+                min={todayInNairobi()}
+                onChange={(event) => setMatchDate(event.target.value)}
+                className="rounded-lg border border-border bg-background/70 px-3 py-2.5 text-sm"
+                data-testid="input-fixture-match-date"
+              />
+            </label>
+          ) : (
+            <label className="grid gap-1 text-xs font-semibold">
+              Look ahead
+              <select
+                value={lookaheadDays}
+                onChange={(event) => setLookaheadDays(Number(event.target.value))}
+                className="rounded-lg border border-border bg-background/70 px-3 py-2.5 text-sm"
+                data-testid="select-fixture-lookahead"
+              >
+                {[3, 7, 14].map((days) => <option key={days} value={days}>{days} days</option>)}
+              </select>
+            </label>
+          )}
           <button
             type="button"
             onClick={loadFixtures}
-            disabled={configure.isPending || !packages.length}
+            disabled={configure.isPending || !packages.length || (filterMode === "date" && !matchDate)}
             className="btn-blue flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-bold disabled:opacity-60"
             data-testid="button-configure-fixtures"
           >
@@ -168,6 +214,9 @@ export function AdminFixtureConfigurator({ packages }: { packages: AdminTipPacka
       </div>
       <p className="mt-3 text-xs text-muted-foreground">
         Suggestions are estimates from current league position and recent form, not guarantees. Review every prediction and price before publishing.
+      </p>
+      <p className="mt-3 text-xs text-muted-foreground">
+        Choose a specific date to show only that day’s fixtures, or keep the look-ahead period for a wider range.
       </p>
       <p className="mt-3 text-xs text-muted-foreground">
         OpenLigaDB supplies fixtures and recent results for supported leagues without a token. Optional Football-Data.org can add wider coverage and standings-based suggestions.

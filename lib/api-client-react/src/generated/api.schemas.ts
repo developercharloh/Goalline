@@ -277,12 +277,23 @@ export interface AdminTipPackageInput {
   matches: MatchInput[];
 }
 
+export type FixtureConfigureInputMode = typeof FixtureConfigureInputMode[keyof typeof FixtureConfigureInputMode];
+
+
+export const FixtureConfigureInputMode = {
+  lookahead: 'lookahead',
+  date: 'date',
+} as const;
+
 export interface FixtureConfigureInput {
+  mode: FixtureConfigureInputMode;
   /**
      * @minimum 1
      * @maximum 14
      */
-  lookaheadDays: number;
+  lookaheadDays?: number;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  matchDate?: string;
 }
 
 export interface FixtureSuggestion {

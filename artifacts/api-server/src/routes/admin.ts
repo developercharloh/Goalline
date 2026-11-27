@@ -30,7 +30,7 @@ import { publicAccount } from "../lib/account-session.js";
 import { ensureTipCatalogSeed, vipPackageMetadata, vipTipPackageIds } from "../lib/tip-catalog.js";
 import { requireAdmin } from "../lib/admin-access.js";
 import { configureUpcomingFixtures, FixtureProviderError, getFootballDataLiveScores, type FootballDataLiveScore } from "../lib/football-data.js";
-import { configureOpenLigaDbFixtures, getOpenLigaDbLiveScores, type MatchScoreTarget, type MatchScoreUpdate } from "../lib/openligadb.js";
+import { configureOpenLigaDbFixtures, getOpenLigaDbLiveScores, type FixtureDateFilter, type MatchScoreTarget, type MatchScoreUpdate } from "../lib/openligadb.js";
 
 const router: IRouter = Router();
 const fixtureConfigureLimit = rateLimit({
@@ -323,15 +323,29 @@ router.get("/admin/live-scores", liveScoreRefreshLimit, async (req, res): Promis
 router.post("/admin/fixtures/configure", fixtureConfigureLimit, async (req, res): Promise<void> => {
   const input = ConfigureAdminFixturesBody.safeParse(req.body);
   if (!input.success) {
-    res.status(400).json({ error: "Choose a fixture look-ahead between 1 and 14 days." });
+    res.status(400).json({ error: "Choose a valid fixture date or look-ahead period." });
     return;
   }
-  const openLiga = await configureOpenLigaDbFixtures(input.data.lookaheadDays);
+  let filter: FixtureDateFilter;
+  if (input.data.mode === "date") {
+    if (!input.data.matchDate || !isValidMatchDate(input.data.matchDate)) {
+      res.status(400).json({ error: "Choose a valid calendar date for the fixtures." });
+      return;
+    }
+    filter = { mode: "date", matchDate: input.data.matchDate };
+  } else {
+    if (!input.data.lookaheadDays) {
+      res.status(400).json({ error: "Choose a fixture look-ahead between 1 and 14 days." });
+      return;
+    }
+    filter = { mode: "lookahead", lookaheadDays: input.data.lookaheadDays };
+  }
+  const openLiga = await configureOpenLigaDbFixtures(filter);
   const token = process.env.FOOTBALL_DATA_API_TOKEN?.trim();
   let footballData: Awaited<ReturnType<typeof configureUpcomingFixtures>> | null = null;
   let footballDataWarning = "";
   try {
-    if (token) footballData = await configureUpcomingFixtures(token, input.data.lookaheadDays);
+    if (token) footballData = await configureUpcomingFixtures(token, filter);
   } catch (error) {
     if (error instanceof FixtureProviderError) {
       footballDataWarning = error.message;

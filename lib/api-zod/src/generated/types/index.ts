@@ -34,6 +34,7 @@ export * from './depositStatus';
 export * from './depositStatusCurrency';
 export * from './depositStatusStatus';
 export * from './fixtureConfigureInput';
+export * from './fixtureConfigureInputMode';
 export * from './fixtureConfigureResult';
 export * from './fixtureSuggestion';
 export * from './getAdminUsersParams';

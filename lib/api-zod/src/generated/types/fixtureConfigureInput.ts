@@ -5,11 +5,15 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { FixtureConfigureInputMode } from './fixtureConfigureInputMode';
 
 export interface FixtureConfigureInput {
+  mode: FixtureConfigureInputMode;
   /**
      * @minimum 1
      * @maximum 14
      */
-  lookaheadDays: number;
+  lookaheadDays?: number;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  matchDate?: string;
 }

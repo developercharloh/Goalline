@@ -284,10 +284,13 @@ export const GetAdminTipPackagesResponse = zod.array(GetAdminTipPackagesResponse
 
 export const configureAdminFixturesBodyLookaheadDaysMax = 14;
 
+export const configureAdminFixturesBodyMatchDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 
 
 export const ConfigureAdminFixturesBody = zod.object({
-  "lookaheadDays": zod.number().int().min(1).max(configureAdminFixturesBodyLookaheadDaysMax)
+  "mode": zod.enum(['lookahead', 'date']),
+  "lookaheadDays": zod.number().int().min(1).max(configureAdminFixturesBodyLookaheadDaysMax).optional(),
+  "matchDate": zod.string().regex(configureAdminFixturesBodyMatchDateRegExp).optional()
 })
 
 export const configureAdminFixturesResponseFixturesItemMatchDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');

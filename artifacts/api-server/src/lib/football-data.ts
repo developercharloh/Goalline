@@ -1,3 +1,5 @@
+import type { FixtureDateFilter } from "./openligadb.js";
+
 const API_BASE_URL = "https://api.football-data.org/v4";
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const MAX_STANDINGS_LOOKUPS = 8;
@@ -179,6 +181,12 @@ function dateInNairobi(date: Date): string {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
+function shiftDate(date: string, days: number): string {
+  const shifted = new Date(`${date}T12:00:00.000Z`);
+  shifted.setUTCDate(shifted.getUTCDate() + days);
+  return shifted.toISOString().slice(0, 10);
+}
+
 async function standingsFor(token: string, competitionId: number): Promise<Map<number, StandingRow>> {
   const cached = standingsCache.get(competitionId);
   if (cached && cached.expiresAt > Date.now()) return cached.value;
@@ -194,11 +202,23 @@ async function standingsFor(token: string, competitionId: number): Promise<Map<n
   return rowsByTeam;
 }
 
-export async function configureUpcomingFixtures(token: string, lookaheadDays: number): Promise<FixtureResponse> {
+export async function configureUpcomingFixtures(
+  token: string,
+  filter: FixtureDateFilter | number,
+): Promise<FixtureResponse> {
+  const normalizedFilter: FixtureDateFilter = typeof filter === "number"
+    ? { mode: "lookahead", lookaheadDays: filter }
+    : filter;
   const now = new Date();
-  const dateFrom = dateInNairobi(now);
-  const dateTo = dateInNairobi(new Date(now.getTime() + lookaheadDays * 24 * 60 * 60 * 1000));
-  const cacheKey = `${dateFrom}:${dateTo}`;
+  const dateFrom = normalizedFilter.mode === "date"
+    ? shiftDate(normalizedFilter.matchDate, -1)
+    : dateInNairobi(now);
+  const dateTo = normalizedFilter.mode === "date"
+    ? shiftDate(normalizedFilter.matchDate, 1)
+    : dateInNairobi(new Date(now.getTime() + normalizedFilter.lookaheadDays * DAY_MS));
+  const cacheKey = normalizedFilter.mode === "date"
+    ? `${dateInNairobi(now)}:date:${normalizedFilter.matchDate}`
+    : `${dateFrom}:${dateTo}`;
   const cached = fixturesCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.value;
 
@@ -228,7 +248,7 @@ export async function configureUpcomingFixtures(token: string, lookaheadDays: nu
     }
   }
 
-  const fixtures = matches.map((match) => {
+  const fixtures = matches.flatMap((match) => {
     const competitionId = match.competition!.id;
     const standings = standingsByCompetition.get(competitionId);
     const suggestion = standings
@@ -238,6 +258,7 @@ export async function configureUpcomingFixtures(token: string, lookaheadDays: nu
         )
       : null;
     const local = localFixtureDateTime(match.utcDate);
+    if (normalizedFilter.mode === "date" && local.matchDate !== normalizedFilter.matchDate) return [];
     return {
       fixtureId: String(match.id),
       competition: match.competition!.name,

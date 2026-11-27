@@ -53,6 +53,10 @@ export type OpenLigaFixtureResult = {
   sourceNote: string;
 };
 
+export type FixtureDateFilter =
+  | { mode: "lookahead"; lookaheadDays: number }
+  | { mode: "date"; matchDate: string };
+
 type CacheItem = { expiresAt: number; value: OpenLigaFixtureResult };
 const fixtureCache = new Map<string, CacheItem>();
 type LiveScore = {
@@ -274,11 +278,16 @@ function localFixtureDateTime(utcDate: string): { matchDate: string; kickoff: st
 export function normalizeOpenLigaMatches(
   shortcut: string,
   matches: OpenLigaMatch[],
-  lookaheadDays: number,
+  filter: FixtureDateFilter | number,
   now: Date = new Date(),
 ): OpenLigaFixture[] {
+  const normalizedFilter: FixtureDateFilter = typeof filter === "number"
+    ? { mode: "lookahead", lookaheadDays: filter }
+    : filter;
   const start = now.getTime();
-  const end = start + lookaheadDays * DAY_MS;
+  const end = normalizedFilter.mode === "date"
+    ? Date.parse(`${normalizedFilter.matchDate}T23:59:59.999+03:00`)
+    : start + normalizedFilter.lookaheadDays * DAY_MS;
   const history = recentMatchesByTeam(matches, end);
   return matches.flatMap((match) => {
     const kickoffMs = Date.parse(match.matchDateTimeUTC ?? "");
@@ -288,12 +297,13 @@ export function normalizeOpenLigaMatches(
     if (
       !Number.isFinite(match.matchID) ||
       !Number.isFinite(kickoffMs) ||
+      !local ||
       kickoffMs < start ||
-      kickoffMs > end ||
+      (normalizedFilter.mode === "lookahead" && kickoffMs > end) ||
+      (normalizedFilter.mode === "date" && local.matchDate !== normalizedFilter.matchDate) ||
       match.matchIsFinished === true ||
       !homeTeam ||
-      !awayTeam ||
-      !local
+      !awayTeam
     ) return [];
     const analysis = suggestFromRecentResults(homeTeam, awayTeam, history);
     return [{
@@ -311,14 +321,16 @@ export function normalizeOpenLigaMatches(
 async function fixturesForCompetition(
   shortcut: string,
   label: string,
-  lookaheadDays: number,
+  filter: FixtureDateFilter,
   now: Date,
 ): Promise<{ fixtures: OpenLigaFixture[]; unavailable: string | null }> {
   try {
-    const seasons = [...new Set([
-      currentSeason(now),
-      currentSeason(new Date(now.getTime() + lookaheadDays * DAY_MS)),
-    ])];
+    const seasons = filter.mode === "date"
+      ? [seasonForDate(filter.matchDate)]
+      : [...new Set([
+          currentSeason(now),
+          currentSeason(new Date(now.getTime() + filter.lookaheadDays * DAY_MS)),
+        ])];
     const seasonResults = await Promise.all(seasons.map(async (season) => {
       try {
         return { matches: await matchesForSeason(shortcut, season), unavailable: false };
@@ -331,7 +343,7 @@ async function fixturesForCompetition(
       return { fixtures: [], unavailable: label };
     }
     return {
-      fixtures: normalizeOpenLigaMatches(shortcut, matches, lookaheadDays, now),
+      fixtures: normalizeOpenLigaMatches(shortcut, matches, filter, now),
       unavailable: seasonResults.some((result) => result.unavailable) ? label : null,
     };
   } catch {
@@ -339,14 +351,16 @@ async function fixturesForCompetition(
   }
 }
 
-export async function configureOpenLigaDbFixtures(lookaheadDays: number): Promise<OpenLigaFixtureResult> {
+export async function configureOpenLigaDbFixtures(filter: FixtureDateFilter): Promise<OpenLigaFixtureResult> {
   const now = new Date();
-  const cacheKey = `${now.toISOString().slice(0, 10)}:${lookaheadDays}`;
+  const today = localFixtureDateTime(now.toISOString())?.matchDate ?? now.toISOString().slice(0, 10);
+  const filterKey = filter.mode === "date" ? `date:${filter.matchDate}` : `lookahead:${filter.lookaheadDays}`;
+  const cacheKey = `${today}:${filterKey}`;
   const cached = fixtureCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) return cached.value;
 
   const results = await Promise.all(SUPPORTED_COMPETITIONS.map(({ shortcut, label }) =>
-    fixturesForCompetition(shortcut, label, lookaheadDays, now),
+    fixturesForCompetition(shortcut, label, filter, now),
   ));
   const fixtures = results
     .flatMap((result) => result.fixtures)
