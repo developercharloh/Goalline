@@ -408,6 +408,26 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ReferralAffiliateCredential" }
+  /admin/referral-portal/affiliates/{accountId}/adjustments:
+    post:
+      operationId: createAdminAffiliatePayoutAdjustment
+      tags: [admin]
+      parameters:
+        - in: path
+          name: accountId
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AffiliatePayoutAdjustmentInput" }
+      responses:
+        "201":
+          description: Audited payout-balance adjustment created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminAffiliatePayoutAdjustment" }
   /admin/referral-portal/affiliates/{accountId}/password:
     post:
       operationId: resetReferralAffiliatePassword
@@ -881,7 +901,7 @@ components:
         diamondsEarned: { type: integer, minimum: 0 }
     ReferralPortalDashboard:
       type: object
-      required: [viewerRole, referralCode, totals, referees, referrals, commissions, payoutWallet, payoutRequests]
+      required: [viewerRole, referralCode, totals, referees, referrals, commissions, payoutWallet, payoutRequests, payoutAdjustments]
       properties:
         viewerRole: { type: string, enum: [referee, admin] }
         referralCode: { type: string, minLength: 16, maxLength: 16 }
@@ -906,14 +926,48 @@ components:
         payoutRequests:
           type: array
           items: { $ref: "#/components/schemas/AffiliatePayoutHistoryItem" }
+        payoutAdjustments:
+          type: array
+          items: { $ref: "#/components/schemas/AffiliatePayoutAdjustment" }
     AffiliatePayoutWallet:
       type: object
-      required: [availableDiamonds, pendingDiamonds, paidDiamonds, totalEarnedDiamonds]
+      required: [availableDiamonds, pendingDiamonds, paidDiamonds, totalEarnedDiamonds, manualAdjustmentDiamonds]
       properties:
         availableDiamonds: { type: integer, minimum: 0 }
         pendingDiamonds: { type: integer, minimum: 0 }
         paidDiamonds: { type: integer, minimum: 0 }
         totalEarnedDiamonds: { type: integer, minimum: 0 }
+        manualAdjustmentDiamonds: { type: integer }
+    AffiliatePayoutAdjustment:
+      type: object
+      required: [id, direction, amountDiamonds, reason, createdAt]
+      properties:
+        id: { type: string }
+        direction: { type: string, enum: [credit, debit] }
+        amountDiamonds: { type: integer, minimum: 1 }
+        reason: { type: string }
+        createdAt: { type: string, format: date-time }
+    AdminAffiliatePayoutAdjustment:
+      type: object
+      required: [id, accountId, username, fullName, email, direction, amountDiamonds, reason, createdByAdminAccountId, createdAt]
+      properties:
+        id: { type: string }
+        accountId: { type: string }
+        username: { type: string }
+        fullName: { type: string }
+        email: { type: string }
+        direction: { type: string, enum: [credit, debit] }
+        amountDiamonds: { type: integer, minimum: 1 }
+        reason: { type: string }
+        createdByAdminAccountId: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+    AffiliatePayoutAdjustmentInput:
+      type: object
+      required: [direction, amountDiamonds, reason]
+      properties:
+        direction: { type: string, enum: [credit, debit] }
+        amountDiamonds: { type: integer, minimum: 1, maximum: 1000000 }
+        reason: { type: string, minLength: 3, maxLength: 200 }
     AffiliatePayoutRequestInput:
       type: object
       required: [mpesaPhone, mpesaName, amountDiamonds]
@@ -962,7 +1016,7 @@ components:
         paymentReference: { type: ["string", "null"] }
     AdminAffiliateCommissionSummary:
       type: object
-      required: [accountId, username, fullName, email, status, referralCount, totalEarnedDiamonds, availableDiamonds, pendingDiamonds, paidDiamonds]
+      required: [accountId, username, fullName, email, status, referralCount, totalEarnedDiamonds, manualAdjustmentDiamonds, availableDiamonds, pendingDiamonds, paidDiamonds]
       properties:
         accountId: { type: string }
         username: { type: string }
@@ -971,20 +1025,22 @@ components:
         status: { type: string, enum: [approved, revoked] }
         referralCount: { type: integer, minimum: 0 }
         totalEarnedDiamonds: { type: integer, minimum: 0 }
+        manualAdjustmentDiamonds: { type: integer }
         availableDiamonds: { type: integer, minimum: 0 }
         pendingDiamonds: { type: integer, minimum: 0 }
         paidDiamonds: { type: integer, minimum: 0 }
     AdminAffiliatePayoutOverview:
       type: object
-      required: [totals, affiliates, requests]
+      required: [totals, affiliates, requests, adjustments]
       properties:
         totals:
           type: object
-          required: [affiliateCount, activeAffiliateCount, totalEarnedDiamonds, availableDiamonds, pendingDiamonds, paidDiamonds]
+          required: [affiliateCount, activeAffiliateCount, totalEarnedDiamonds, manualAdjustmentDiamonds, availableDiamonds, pendingDiamonds, paidDiamonds]
           properties:
             affiliateCount: { type: integer, minimum: 0 }
             activeAffiliateCount: { type: integer, minimum: 0 }
             totalEarnedDiamonds: { type: integer, minimum: 0 }
+            manualAdjustmentDiamonds: { type: integer }
             availableDiamonds: { type: integer, minimum: 0 }
             pendingDiamonds: { type: integer, minimum: 0 }
             paidDiamonds: { type: integer, minimum: 0 }
@@ -994,6 +1050,9 @@ components:
         requests:
           type: array
           items: { $ref: "#/components/schemas/AdminAffiliatePayoutRequest" }
+        adjustments:
+          type: array
+          items: { $ref: "#/components/schemas/AdminAffiliatePayoutAdjustment" }
     Wallet:
       type: object
       required: [balance, currency, isDemo, paymentsEnabled, provider]

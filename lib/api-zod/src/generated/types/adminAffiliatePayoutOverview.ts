@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AdminAffiliateCommissionSummary } from './adminAffiliateCommissionSummary';
+import type { AdminAffiliatePayoutAdjustment } from './adminAffiliatePayoutAdjustment';
 import type { AdminAffiliatePayoutOverviewTotals } from './adminAffiliatePayoutOverviewTotals';
 import type { AdminAffiliatePayoutRequest } from './adminAffiliatePayoutRequest';
 
@@ -13,4 +14,5 @@ export interface AdminAffiliatePayoutOverview {
   totals: AdminAffiliatePayoutOverviewTotals;
   affiliates: AdminAffiliateCommissionSummary[];
   requests: AdminAffiliatePayoutRequest[];
+  adjustments: AdminAffiliatePayoutAdjustment[];
 }

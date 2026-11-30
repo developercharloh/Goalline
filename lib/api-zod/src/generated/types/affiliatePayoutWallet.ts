@@ -15,4 +15,5 @@ export interface AffiliatePayoutWallet {
   paidDiamonds: number;
   /** @minimum 0 */
   totalEarnedDiamonds: number;
+  manualAdjustmentDiamonds: number;
 }

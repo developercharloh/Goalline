@@ -27,6 +27,7 @@ test("pending and approved requests reserve commission balance until rejection o
     ]),
     {
       totalEarnedDiamonds: 200,
+      manualAdjustmentDiamonds: 0,
       pendingDiamonds: 75,
       paidDiamonds: 40,
       availableDiamonds: 85,
@@ -37,6 +38,36 @@ test("pending and approved requests reserve commission balance until rejection o
 test("available commission balance never becomes negative", () => {
   assert.equal(
     calculateAffiliatePayoutBalances(10, [{ amountDiamonds: 12, status: "paid" }]).availableDiamonds,
+    0,
+  );
+});
+
+test("manual credits and debits change payout availability without changing earned commissions", () => {
+  assert.deepEqual(
+    calculateAffiliatePayoutBalances(
+      200,
+      [
+        { amountDiamonds: 50, status: "pending" },
+        { amountDiamonds: 40, status: "paid" },
+      ],
+      [
+        { amountDiamonds: 100, direction: "credit" },
+        { amountDiamonds: 20, direction: "debit" },
+      ],
+    ),
+    {
+      totalEarnedDiamonds: 200,
+      manualAdjustmentDiamonds: 80,
+      pendingDiamonds: 50,
+      paidDiamonds: 40,
+      availableDiamonds: 190,
+    },
+  );
+});
+
+test("debit history cannot make the displayed payout balance negative", () => {
+  assert.equal(
+    calculateAffiliatePayoutBalances(0, [], [{ amountDiamonds: 25, direction: "debit" }]).availableDiamonds,
     0,
   );
 });

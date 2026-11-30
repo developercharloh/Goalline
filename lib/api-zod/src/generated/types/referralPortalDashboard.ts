@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { AffiliatePayoutAdjustment } from './affiliatePayoutAdjustment';
 import type { AffiliatePayoutHistoryItem } from './affiliatePayoutHistoryItem';
 import type { AffiliatePayoutWallet } from './affiliatePayoutWallet';
 import type { ReferralPortalCommission } from './referralPortalCommission';
@@ -26,4 +27,5 @@ export interface ReferralPortalDashboard {
   commissions: ReferralPortalCommission[];
   payoutWallet: AffiliatePayoutWallet;
   payoutRequests: AffiliatePayoutHistoryItem[];
+  payoutAdjustments: AffiliatePayoutAdjustment[];
 }

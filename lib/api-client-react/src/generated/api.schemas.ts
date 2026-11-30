@@ -566,6 +566,7 @@ export interface AffiliatePayoutWallet {
   paidDiamonds: number;
   /** @minimum 0 */
   totalEarnedDiamonds: number;
+  manualAdjustmentDiamonds: number;
 }
 
 export type AffiliatePayoutHistoryItemStatus = typeof AffiliatePayoutHistoryItemStatus[keyof typeof AffiliatePayoutHistoryItemStatus];
@@ -594,6 +595,23 @@ export interface AffiliatePayoutHistoryItem {
   paymentReference: string | null;
 }
 
+export type AffiliatePayoutAdjustmentDirection = typeof AffiliatePayoutAdjustmentDirection[keyof typeof AffiliatePayoutAdjustmentDirection];
+
+
+export const AffiliatePayoutAdjustmentDirection = {
+  credit: 'credit',
+  debit: 'debit',
+} as const;
+
+export interface AffiliatePayoutAdjustment {
+  id: string;
+  direction: AffiliatePayoutAdjustmentDirection;
+  /** @minimum 1 */
+  amountDiamonds: number;
+  reason: string;
+  createdAt: string;
+}
+
 export interface ReferralPortalDashboard {
   viewerRole: ReferralPortalDashboardViewerRole;
   /**
@@ -607,6 +625,52 @@ export interface ReferralPortalDashboard {
   commissions: ReferralPortalCommission[];
   payoutWallet: AffiliatePayoutWallet;
   payoutRequests: AffiliatePayoutHistoryItem[];
+  payoutAdjustments: AffiliatePayoutAdjustment[];
+}
+
+export type AdminAffiliatePayoutAdjustmentDirection = typeof AdminAffiliatePayoutAdjustmentDirection[keyof typeof AdminAffiliatePayoutAdjustmentDirection];
+
+
+export const AdminAffiliatePayoutAdjustmentDirection = {
+  credit: 'credit',
+  debit: 'debit',
+} as const;
+
+export interface AdminAffiliatePayoutAdjustment {
+  id: string;
+  accountId: string;
+  username: string;
+  fullName: string;
+  email: string;
+  direction: AdminAffiliatePayoutAdjustmentDirection;
+  /** @minimum 1 */
+  amountDiamonds: number;
+  reason: string;
+  /** @nullable */
+  createdByAdminAccountId: string | null;
+  createdAt: string;
+}
+
+export type AffiliatePayoutAdjustmentInputDirection = typeof AffiliatePayoutAdjustmentInputDirection[keyof typeof AffiliatePayoutAdjustmentInputDirection];
+
+
+export const AffiliatePayoutAdjustmentInputDirection = {
+  credit: 'credit',
+  debit: 'debit',
+} as const;
+
+export interface AffiliatePayoutAdjustmentInput {
+  direction: AffiliatePayoutAdjustmentInputDirection;
+  /**
+     * @minimum 1
+     * @maximum 1000000
+     */
+  amountDiamonds: number;
+  /**
+     * @minLength 3
+     * @maxLength 200
+     */
+  reason: string;
 }
 
 export interface AffiliatePayoutRequestInput {
@@ -690,6 +754,7 @@ export interface AdminAffiliateCommissionSummary {
   referralCount: number;
   /** @minimum 0 */
   totalEarnedDiamonds: number;
+  manualAdjustmentDiamonds: number;
   /** @minimum 0 */
   availableDiamonds: number;
   /** @minimum 0 */
@@ -705,6 +770,7 @@ export type AdminAffiliatePayoutOverviewTotals = {
   activeAffiliateCount: number;
   /** @minimum 0 */
   totalEarnedDiamonds: number;
+  manualAdjustmentDiamonds: number;
   /** @minimum 0 */
   availableDiamonds: number;
   /** @minimum 0 */
@@ -717,6 +783,7 @@ export interface AdminAffiliatePayoutOverview {
   totals: AdminAffiliatePayoutOverviewTotals;
   affiliates: AdminAffiliateCommissionSummary[];
   requests: AdminAffiliatePayoutRequest[];
+  adjustments: AdminAffiliatePayoutAdjustment[];
 }
 
 export interface Wallet {

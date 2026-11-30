@@ -1,7 +1,9 @@
 import { Router, type IRouter } from "express";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
 import {
   accounts,
+  affiliatePayoutAdjustments,
   affiliatePayoutRequests,
   db,
   referralCommissions,
@@ -10,6 +12,9 @@ import {
 } from "@workspace/db";
 import {
   GetAdminAffiliatePayoutOverviewResponse,
+  CreateAdminAffiliatePayoutAdjustmentBody,
+  CreateAdminAffiliatePayoutAdjustmentParams,
+  CreateAdminAffiliatePayoutAdjustmentResponse,
   ReviewAffiliatePayoutRequestBody,
   ReviewAffiliatePayoutRequestParams,
   ReviewAffiliatePayoutRequestResponse,
@@ -21,7 +26,7 @@ const router: IRouter = Router();
 router.use("/admin", requireAdmin);
 
 router.get("/admin/referral-portal/commissions", async (_req, res): Promise<void> => {
-  const [affiliates, commissionRows, referralRows, payoutRows] = await Promise.all([
+  const [affiliates, commissionRows, referralRows, payoutRows, adjustmentRows] = await Promise.all([
     db.select({
       accountId: referralPortalAccess.accountId,
       username: accounts.username,
@@ -64,24 +69,37 @@ router.get("/admin/referral-portal/commissions", async (_req, res): Promise<void
     }).from(affiliatePayoutRequests)
       .innerJoin(accounts, eq(affiliatePayoutRequests.accountId, accounts.id))
       .orderBy(desc(affiliatePayoutRequests.requestedAt)),
+    db.select().from(affiliatePayoutAdjustments)
+      .orderBy(desc(affiliatePayoutAdjustments.createdAt)),
   ]);
 
   const commissionsByAccount = new Map(commissionRows.map((row) => [row.accountId, Number(row.total)]));
   const referralsByAccount = new Map(referralRows.map((row) => [row.accountId, Number(row.total)]));
   const payoutsByAccount = new Map<string, typeof payoutRows>();
+  const adjustmentsByAccount = new Map<string, typeof adjustmentRows>();
   for (const payout of payoutRows) {
     const rows = payoutsByAccount.get(payout.accountId) ?? [];
     rows.push(payout);
     payoutsByAccount.set(payout.accountId, rows);
   }
+  for (const adjustment of adjustmentRows) {
+    const rows = adjustmentsByAccount.get(adjustment.accountId) ?? [];
+    rows.push(adjustment);
+    adjustmentsByAccount.set(adjustment.accountId, rows);
+  }
 
   const affiliateSummaries = affiliates.map((affiliate) => {
     const requests = payoutsByAccount.get(affiliate.accountId) ?? [];
+    const adjustments = adjustmentsByAccount.get(affiliate.accountId) ?? [];
     const wallet = calculateAffiliatePayoutBalances(
       commissionsByAccount.get(affiliate.accountId) ?? 0,
       requests.map((request) => ({
         amountDiamonds: request.amountDiamonds,
         status: request.status,
+      })),
+      adjustments.map((adjustment) => ({
+        amountDiamonds: adjustment.amountDiamonds,
+        direction: adjustment.direction,
       })),
     );
     return {
@@ -96,6 +114,7 @@ router.get("/admin/referral-portal/commissions", async (_req, res): Promise<void
       affiliateCount: affiliateSummaries.length,
       activeAffiliateCount: affiliateSummaries.filter((affiliate) => affiliate.status === "approved").length,
       totalEarnedDiamonds: affiliateSummaries.reduce((sum, affiliate) => sum + affiliate.totalEarnedDiamonds, 0),
+      manualAdjustmentDiamonds: affiliateSummaries.reduce((sum, affiliate) => sum + affiliate.manualAdjustmentDiamonds, 0),
       availableDiamonds: affiliateSummaries.reduce((sum, affiliate) => sum + affiliate.availableDiamonds, 0),
       pendingDiamonds: affiliateSummaries.reduce((sum, affiliate) => sum + affiliate.pendingDiamonds, 0),
       paidDiamonds: affiliateSummaries.reduce((sum, affiliate) => sum + affiliate.paidDiamonds, 0),
@@ -107,6 +126,110 @@ router.get("/admin/referral-portal/commissions", async (_req, res): Promise<void
       reviewedAt: request.reviewedAt?.toISOString() ?? null,
       paidAt: request.paidAt?.toISOString() ?? null,
     })),
+    adjustments: adjustmentRows.flatMap((adjustment) => {
+      const affiliate = affiliates.find((row) => row.accountId === adjustment.accountId);
+      if (!affiliate) return [];
+      return [{
+        id: adjustment.id,
+        accountId: adjustment.accountId,
+        username: affiliate.username,
+        fullName: affiliate.fullName,
+        email: affiliate.email,
+        direction: adjustment.direction,
+        amountDiamonds: adjustment.amountDiamonds,
+        reason: adjustment.reason,
+        createdByAdminAccountId: adjustment.createdByAdminAccountId,
+        createdAt: adjustment.createdAt.toISOString(),
+      }];
+    }),
+  }));
+});
+
+router.post("/admin/referral-portal/affiliates/:accountId/adjustments", async (req, res): Promise<void> => {
+  const params = CreateAdminAffiliatePayoutAdjustmentParams.safeParse(req.params);
+  const parsed = CreateAdminAffiliatePayoutAdjustmentBody.safeParse(req.body);
+  const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+  if (!params.success || !parsed.success || reason.length < 3 || reason.length > 200) {
+    res.status(400).json({ error: "Enter a valid adjustment direction, whole-Diamond amount, and reason (3–200 characters)." });
+    return;
+  }
+
+  const accountId = params.data.accountId;
+  const adminAccountId = req.probetAccountId!;
+  const result = await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT id FROM probet_accounts WHERE id = ${accountId} FOR UPDATE`);
+    const [affiliate] = await tx.select({
+      accountId: accounts.id,
+      username: accounts.username,
+      fullName: accounts.fullName,
+      email: accounts.email,
+    }).from(referralPortalAccess)
+      .innerJoin(accounts, eq(referralPortalAccess.accountId, accounts.id))
+      .where(and(
+        eq(referralPortalAccess.accountId, accountId),
+        eq(referralPortalAccess.requestedRole, "referee"),
+      ))
+      .limit(1);
+    if (!affiliate) return { kind: "missing" as const };
+
+    const [commissionTotal] = await tx.select({
+      total: sql<string>`coalesce(sum(${referralCommissions.commissionDiamonds}), 0)`,
+    }).from(referralCommissions)
+      .innerJoin(referrals, eq(referralCommissions.referralId, referrals.id))
+      .where(and(
+        eq(referrals.referrerAccountId, accountId),
+        eq(referralCommissions.payoutEligible, true),
+      ));
+    const requests = await tx.select({
+      amountDiamonds: affiliatePayoutRequests.amountDiamonds,
+      status: affiliatePayoutRequests.status,
+    }).from(affiliatePayoutRequests)
+      .where(eq(affiliatePayoutRequests.accountId, accountId));
+    const adjustments = await tx.select({
+      amountDiamonds: affiliatePayoutAdjustments.amountDiamonds,
+      direction: affiliatePayoutAdjustments.direction,
+    }).from(affiliatePayoutAdjustments)
+      .where(eq(affiliatePayoutAdjustments.accountId, accountId));
+    const wallet = calculateAffiliatePayoutBalances(
+      Number(commissionTotal?.total ?? 0),
+      requests,
+      adjustments,
+    );
+    if (parsed.data.direction === "debit" && parsed.data.amountDiamonds > wallet.availableDiamonds) {
+      return { kind: "insufficient" as const, availableDiamonds: wallet.availableDiamonds };
+    }
+
+    const [adjustment] = await tx.insert(affiliatePayoutAdjustments).values({
+      id: randomUUID(),
+      accountId,
+      direction: parsed.data.direction,
+      amountDiamonds: parsed.data.amountDiamonds,
+      reason,
+      createdByAdminAccountId: adminAccountId,
+    }).returning();
+    return { kind: "created" as const, affiliate, adjustment };
+  });
+
+  if (result.kind === "missing") {
+    res.status(404).json({ error: "Registered affiliate not found." });
+    return;
+  }
+  if (result.kind === "insufficient") {
+    res.status(409).json({ error: `Only ${result.availableDiamonds} unreserved Diamonds are available to debit.` });
+    return;
+  }
+
+  res.status(201).json(CreateAdminAffiliatePayoutAdjustmentResponse.parse({
+    id: result.adjustment.id,
+    accountId: result.affiliate.accountId,
+    username: result.affiliate.username,
+    fullName: result.affiliate.fullName,
+    email: result.affiliate.email,
+    direction: result.adjustment.direction,
+    amountDiamonds: result.adjustment.amountDiamonds,
+    reason: result.adjustment.reason,
+    createdByAdminAccountId: result.adjustment.createdByAdminAccountId,
+    createdAt: result.adjustment.createdAt.toISOString(),
   }));
 });
 

@@ -5,6 +5,11 @@ export interface AffiliatePayoutBalanceRow {
   status: AffiliatePayoutStatus;
 }
 
+export interface AffiliatePayoutAdjustmentRow {
+  amountDiamonds: number;
+  direction: "credit" | "debit";
+}
+
 export function normalizeMpesaNumber(value: string): string | null {
   const compact = value.trim().replace(/[\s()-]/g, "");
   const international = compact.startsWith("+") ? compact.slice(1) : compact;
@@ -18,7 +23,12 @@ export function normalizeMpesaNumber(value: string): string | null {
 export function calculateAffiliatePayoutBalances(
   totalEarnedDiamonds: number,
   requests: AffiliatePayoutBalanceRow[],
+  adjustments: AffiliatePayoutAdjustmentRow[] = [],
 ) {
+  const manualAdjustmentDiamonds = adjustments.reduce(
+    (total, adjustment) => total + (adjustment.direction === "credit" ? adjustment.amountDiamonds : -adjustment.amountDiamonds),
+    0,
+  );
   const pendingDiamonds = requests.reduce(
     (total, request) => total + (request.status === "pending" || request.status === "approved" ? request.amountDiamonds : 0),
     0,
@@ -30,8 +40,9 @@ export function calculateAffiliatePayoutBalances(
 
   return {
     totalEarnedDiamonds,
+    manualAdjustmentDiamonds,
     pendingDiamonds,
     paidDiamonds,
-    availableDiamonds: Math.max(0, totalEarnedDiamonds - pendingDiamonds - paidDiamonds),
+    availableDiamonds: Math.max(0, totalEarnedDiamonds + manualAdjustmentDiamonds - pendingDiamonds - paidDiamonds),
   };
 }

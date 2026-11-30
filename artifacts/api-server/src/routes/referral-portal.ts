@@ -4,6 +4,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { rateLimit } from "express-rate-limit";
 import {
   accounts,
+  affiliatePayoutAdjustments,
   affiliatePayoutRequests,
   accountSessions,
   db,
@@ -88,11 +89,28 @@ async function getPayoutWallet(accountId: string) {
   const requests = await db.select().from(affiliatePayoutRequests)
     .where(eq(affiliatePayoutRequests.accountId, accountId))
     .orderBy(desc(affiliatePayoutRequests.requestedAt));
+  const adjustments = await db.select().from(affiliatePayoutAdjustments)
+    .where(eq(affiliatePayoutAdjustments.accountId, accountId))
+    .orderBy(desc(affiliatePayoutAdjustments.createdAt));
   const wallet = calculateAffiliatePayoutBalances(
     Number(commissionTotal?.total ?? 0),
     requests.map((request) => ({ amountDiamonds: request.amountDiamonds, status: request.status })),
+    adjustments.map((adjustment) => ({
+      amountDiamonds: adjustment.amountDiamonds,
+      direction: adjustment.direction,
+    })),
   );
-  return { wallet, requests: requests.map(payoutHistoryItem) };
+  return {
+    wallet,
+    requests: requests.map(payoutHistoryItem),
+    adjustments: adjustments.map((adjustment) => ({
+      id: adjustment.id,
+      direction: adjustment.direction,
+      amountDiamonds: adjustment.amountDiamonds,
+      reason: adjustment.reason,
+      createdAt: adjustment.createdAt.toISOString(),
+    })),
+  };
 }
 
 async function requireAffiliatePortalSession(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -376,8 +394,9 @@ router.get("/portal/referral-dashboard", requireAccount, requireAffiliatePortalS
   ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const payoutState = mainAdmin
     ? {
-        wallet: { totalEarnedDiamonds: 0, availableDiamonds: 0, pendingDiamonds: 0, paidDiamonds: 0 },
+        wallet: { totalEarnedDiamonds: 0, manualAdjustmentDiamonds: 0, availableDiamonds: 0, pendingDiamonds: 0, paidDiamonds: 0 },
         requests: [],
+        adjustments: [],
       }
     : await getPayoutWallet(accountId);
 
@@ -395,6 +414,7 @@ router.get("/portal/referral-dashboard", requireAccount, requireAffiliatePortalS
     commissions,
     payoutWallet: payoutState.wallet,
     payoutRequests: payoutState.requests,
+    payoutAdjustments: payoutState.adjustments,
   }));
 });
 
@@ -438,9 +458,15 @@ router.post("/portal/payout-requests", payoutRequestLimit, requireAccount, requi
       status: affiliatePayoutRequests.status,
     }).from(affiliatePayoutRequests)
       .where(eq(affiliatePayoutRequests.accountId, accountId));
+    const adjustments = await tx.select({
+      amountDiamonds: affiliatePayoutAdjustments.amountDiamonds,
+      direction: affiliatePayoutAdjustments.direction,
+    }).from(affiliatePayoutAdjustments)
+      .where(eq(affiliatePayoutAdjustments.accountId, accountId));
     const wallet = calculateAffiliatePayoutBalances(
       Number(commissionTotal?.total ?? 0),
       requests,
+      adjustments,
     );
     if (parsed.data.amountDiamonds > wallet.availableDiamonds) {
       return { kind: "insufficient" as const, availableDiamonds: wallet.availableDiamonds };

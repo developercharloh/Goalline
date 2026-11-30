@@ -84,16 +84,33 @@ function AffiliatePayoutWallet({ data }: { data: ReferralPortalDashboard }) {
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-gold">Affiliate wallet</p>
           <h2 id="affiliate-wallet-heading" className="mt-1 font-display text-xl font-extrabold">Request an M-Pesa payout</h2>
-          <p className="mt-2 text-sm text-muted-foreground">New affiliate commissions build this separate payout balance. One Diamond equals KES 1. Older commissions already credited to your regular ProBet wallet are not counted again.</p>
+          <p className="mt-2 text-sm text-muted-foreground">New affiliate commissions build this separate payout balance. Admin balance changes appear separately in history. One Diamond equals KES 1. Older commissions already credited to your regular ProBet wallet are not counted again.</p>
         </div>
       </div>
 
-      <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Affiliate wallet balances">
+      <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-label="Affiliate wallet balances">
         <WalletAmount label="Available" amount={wallet.availableDiamonds} icon={Wallet} />
         <WalletAmount label="Pending / approved" amount={wallet.pendingDiamonds} icon={Clock3} />
         <WalletAmount label="Paid out" amount={wallet.paidDiamonds} icon={CircleCheck} />
         <WalletAmount label="Total earned" amount={wallet.totalEarnedDiamonds} icon={Gem} />
+        <WalletAmount label="Manual adjustments" amount={wallet.manualAdjustmentDiamonds} icon={Gem} />
       </div>
+
+      {data.payoutAdjustments.length > 0 && (
+        <details className="mt-4 rounded-2xl border border-border bg-background/20 p-4" data-testid="details-affiliate-manual-adjustments">
+          <summary className="cursor-pointer font-bold">Manual balance history ({data.payoutAdjustments.length})</summary>
+          <ul className="mt-3 grid gap-2">
+            {data.payoutAdjustments.map((entry) => (
+              <li key={entry.id} className="text-sm text-muted-foreground" data-testid={`row-affiliate-manual-adjustment-${entry.id}`}>
+                <strong className={entry.direction === "credit" ? "text-win" : "text-loss"}>
+                  {entry.direction === "credit" ? "+" : "−"}{entry.amountDiamonds.toLocaleString()} 💎
+                </strong>
+                {" · "}{entry.reason} · {formatDate(entry.createdAt)}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       <div className="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="rounded-2xl border border-border bg-background/30 p-4 sm:p-5">

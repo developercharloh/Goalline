@@ -714,6 +714,7 @@ export const getReferralPortalDashboardResponsePayoutWalletTotalEarnedDiamondsMi
 
 
 
+
 export const GetReferralPortalDashboardResponse = zod.object({
   "viewerRole": zod.enum(['referee', 'admin']),
   "referralCode": zod.string().min(getReferralPortalDashboardResponseReferralCodeMin).max(getReferralPortalDashboardResponseReferralCodeMax),
@@ -767,7 +768,8 @@ export const GetReferralPortalDashboardResponse = zod.object({
   "availableDiamonds": zod.number().int().min(getReferralPortalDashboardResponsePayoutWalletAvailableDiamondsMin),
   "pendingDiamonds": zod.number().int().min(getReferralPortalDashboardResponsePayoutWalletPendingDiamondsMin),
   "paidDiamonds": zod.number().int().min(getReferralPortalDashboardResponsePayoutWalletPaidDiamondsMin),
-  "totalEarnedDiamonds": zod.number().int().min(getReferralPortalDashboardResponsePayoutWalletTotalEarnedDiamondsMin)
+  "totalEarnedDiamonds": zod.number().int().min(getReferralPortalDashboardResponsePayoutWalletTotalEarnedDiamondsMin),
+  "manualAdjustmentDiamonds": zod.number().int()
 }),
   "payoutRequests": zod.array(zod.object({
   "id": zod.string(),
@@ -779,6 +781,13 @@ export const GetReferralPortalDashboardResponse = zod.object({
   "reviewedAt": zod.coerce.date().nullable(),
   "paidAt": zod.coerce.date().nullable(),
   "paymentReference": zod.string().nullable()
+})),
+  "payoutAdjustments": zod.array(zod.object({
+  "id": zod.string(),
+  "direction": zod.enum(['credit', 'debit']),
+  "amountDiamonds": zod.number().int().min(1),
+  "reason": zod.string(),
+  "createdAt": zod.coerce.date()
 }))
 })
 
@@ -853,11 +862,13 @@ export const getAdminAffiliatePayoutOverviewResponseAffiliatesItemPaidDiamondsMi
 
 
 
+
 export const GetAdminAffiliatePayoutOverviewResponse = zod.object({
   "totals": zod.object({
   "affiliateCount": zod.number().int().min(getAdminAffiliatePayoutOverviewResponseTotalsAffiliateCountMin),
   "activeAffiliateCount": zod.number().int().min(getAdminAffiliatePayoutOverviewResponseTotalsActiveAffiliateCountMin),
   "totalEarnedDiamonds": zod.number().int().min(getAdminAffiliatePayoutOverviewResponseTotalsTotalEarnedDiamondsMin),
+  "manualAdjustmentDiamonds": zod.number().int(),
   "availableDiamonds": zod.number().int().min(getAdminAffiliatePayoutOverviewResponseTotalsAvailableDiamondsMin),
   "pendingDiamonds": zod.number().int().min(getAdminAffiliatePayoutOverviewResponseTotalsPendingDiamondsMin),
   "paidDiamonds": zod.number().int().min(getAdminAffiliatePayoutOverviewResponseTotalsPaidDiamondsMin)
@@ -870,6 +881,7 @@ export const GetAdminAffiliatePayoutOverviewResponse = zod.object({
   "status": zod.enum(['approved', 'revoked']),
   "referralCount": zod.number().int().min(getAdminAffiliatePayoutOverviewResponseAffiliatesItemReferralCountMin),
   "totalEarnedDiamonds": zod.number().int().min(getAdminAffiliatePayoutOverviewResponseAffiliatesItemTotalEarnedDiamondsMin),
+  "manualAdjustmentDiamonds": zod.number().int(),
   "availableDiamonds": zod.number().int().min(getAdminAffiliatePayoutOverviewResponseAffiliatesItemAvailableDiamondsMin),
   "pendingDiamonds": zod.number().int().min(getAdminAffiliatePayoutOverviewResponseAffiliatesItemPendingDiamondsMin),
   "paidDiamonds": zod.number().int().min(getAdminAffiliatePayoutOverviewResponseAffiliatesItemPaidDiamondsMin)
@@ -888,6 +900,18 @@ export const GetAdminAffiliatePayoutOverviewResponse = zod.object({
   "reviewedAt": zod.coerce.date().nullable(),
   "paidAt": zod.coerce.date().nullable(),
   "paymentReference": zod.string().nullable()
+})),
+  "adjustments": zod.array(zod.object({
+  "id": zod.string(),
+  "accountId": zod.string(),
+  "username": zod.string(),
+  "fullName": zod.string(),
+  "email": zod.string(),
+  "direction": zod.enum(['credit', 'debit']),
+  "amountDiamonds": zod.number().int().min(1),
+  "reason": zod.string(),
+  "createdByAdminAccountId": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
 }))
 })
 
@@ -949,6 +973,44 @@ export const RegisterReferralAffiliateResponse = zod.object({
   "fullName": zod.string(),
   "email": zod.string().email(),
   "generatedPassword": zod.string().min(registerReferralAffiliateResponseGeneratedPasswordMin).max(registerReferralAffiliateResponseGeneratedPasswordMax)
+})
+
+
+export const createAdminAffiliatePayoutAdjustmentPathAccountIdMax = 100;
+
+
+
+export const CreateAdminAffiliatePayoutAdjustmentParams = zod.object({
+  "accountId": zod.coerce.string().min(1).max(createAdminAffiliatePayoutAdjustmentPathAccountIdMax)
+})
+
+export const createAdminAffiliatePayoutAdjustmentBodyAmountDiamondsMax = 1000000;
+
+export const createAdminAffiliatePayoutAdjustmentBodyReasonMin = 3;
+export const createAdminAffiliatePayoutAdjustmentBodyReasonMax = 200;
+
+
+
+export const CreateAdminAffiliatePayoutAdjustmentBody = zod.object({
+  "direction": zod.enum(['credit', 'debit']),
+  "amountDiamonds": zod.number().int().min(1).max(createAdminAffiliatePayoutAdjustmentBodyAmountDiamondsMax),
+  "reason": zod.string().min(createAdminAffiliatePayoutAdjustmentBodyReasonMin).max(createAdminAffiliatePayoutAdjustmentBodyReasonMax)
+})
+
+
+
+
+export const CreateAdminAffiliatePayoutAdjustmentResponse = zod.object({
+  "id": zod.string(),
+  "accountId": zod.string(),
+  "username": zod.string(),
+  "fullName": zod.string(),
+  "email": zod.string(),
+  "direction": zod.enum(['credit', 'debit']),
+  "amountDiamonds": zod.number().int().min(1),
+  "reason": zod.string(),
+  "createdByAdminAccountId": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
 })
 
 

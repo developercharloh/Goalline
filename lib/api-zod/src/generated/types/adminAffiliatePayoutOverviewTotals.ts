@@ -13,6 +13,7 @@ export type AdminAffiliatePayoutOverviewTotals = {
   activeAffiliateCount: number;
   /** @minimum 0 */
   totalEarnedDiamonds: number;
+  manualAdjustmentDiamonds: number;
   /** @minimum 0 */
   availableDiamonds: number;
   /** @minimum 0 */

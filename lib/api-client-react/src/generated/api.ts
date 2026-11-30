@@ -26,6 +26,7 @@ import type {
 
 import type {
   AccountLinkResult,
+  AdminAffiliatePayoutAdjustment,
   AdminAffiliatePayoutOverview,
   AdminAffiliatePayoutRequest,
   AdminBootstrapInput,
@@ -35,6 +36,7 @@ import type {
   AdminTipPackage,
   AdminTipPackageInput,
   AdminUser,
+  AffiliatePayoutAdjustmentInput,
   AffiliatePayoutHistoryItem,
   AffiliatePayoutRequestInput,
   AffiliatePayoutReviewInput,
@@ -2645,6 +2647,89 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getRegisterReferralAffiliateMutationOptions(options), queryClient);
+    }
+
+export const getCreateAdminAffiliatePayoutAdjustmentUrl = (accountId: string,) => {
+
+
+
+
+  return `/api/admin/referral-portal/affiliates/${accountId}/adjustments`
+}
+
+export const createAdminAffiliatePayoutAdjustment = async (accountId: string,
+    affiliatePayoutAdjustmentInput: AffiliatePayoutAdjustmentInput, options?: Parameters<typeof customFetch>[1]): Promise<AdminAffiliatePayoutAdjustment> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AdminAffiliatePayoutAdjustment>(getCreateAdminAffiliatePayoutAdjustmentUrl(accountId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(affiliatePayoutAdjustmentInput)
+  }
+);}
+
+
+
+
+
+export const getCreateAdminAffiliatePayoutAdjustmentMutationKey = () => ['createAdminAffiliatePayoutAdjustment'] as const;
+
+export const getCreateAdminAffiliatePayoutAdjustmentMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAdminAffiliatePayoutAdjustment>>, TError,CreateAdminAffiliatePayoutAdjustmentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createAdminAffiliatePayoutAdjustment>>, TError,CreateAdminAffiliatePayoutAdjustmentMutationVariables, TContext> => {
+
+const mutationKey = getCreateAdminAffiliatePayoutAdjustmentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createAdminAffiliatePayoutAdjustment>>, CreateAdminAffiliatePayoutAdjustmentMutationVariables> = (props) => {
+          const {accountId,data} = props ?? {};
+
+          return  createAdminAffiliatePayoutAdjustment(accountId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateAdminAffiliatePayoutAdjustmentMutationResult = NonNullable<Awaited<ReturnType<typeof createAdminAffiliatePayoutAdjustment>>>
+    export type CreateAdminAffiliatePayoutAdjustmentMutationBody = BodyType<AffiliatePayoutAdjustmentInput>
+    export type CreateAdminAffiliatePayoutAdjustmentMutationError = ErrorType<unknown>
+    export type CreateAdminAffiliatePayoutAdjustmentMutationVariables = {accountId: string;data: BodyType<AffiliatePayoutAdjustmentInput>}
+
+    export const useCreateAdminAffiliatePayoutAdjustment = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAdminAffiliatePayoutAdjustment>>, TError,CreateAdminAffiliatePayoutAdjustmentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createAdminAffiliatePayoutAdjustment>>,
+        TError,
+        CreateAdminAffiliatePayoutAdjustmentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateAdminAffiliatePayoutAdjustmentMutationOptions(options), queryClient);
     }
 
 export const getResetReferralAffiliatePasswordUrl = (accountId: string,) => {
