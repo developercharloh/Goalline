@@ -223,6 +223,7 @@ export default function AdminAffiliateCommissions({ visible }: { visible: boolea
                 <Input value={paymentReference} onChange={(event) => setPaymentReference(event.target.value)} minLength={3} maxLength={80} autoComplete="off" data-testid="input-admin-payout-reference" />
               </label>
               {formError && <p className="text-sm text-loss" role="alert" data-testid="status-admin-payout-reference-error">{formError}</p>}
+              {review.error && <p className="text-sm text-loss" role="alert" data-testid="status-admin-payout-save-error">{adminErrMsg(review.error)}</p>}
               <button type="button" onClick={markPaid} disabled={review.isPending} className="btn-blue min-h-11 rounded-xl px-4 py-2.5 text-sm font-bold disabled:opacity-60" data-testid="button-mark-affiliate-payout-paid">
                 {review.isPending ? "Saving…" : "Confirm paid"}
               </button>
