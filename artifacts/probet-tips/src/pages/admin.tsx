@@ -26,6 +26,7 @@ import { Check, CircleCheck, CircleX, Clock3, Search, Shield, Users, Gem, Plus, 
 import { AppShell, ErrorCard, PageHeader, Sk } from "@/components/app-shell";
 import AdminSupportInbox from "@/pages/admin-support";
 import AdminReferralAccess from "@/pages/admin-referral-access";
+import AdminAffiliateCommissions from "@/pages/admin-affiliate-commissions";
 import { Form } from "@/components/ui/form";
 import { adminErrMsg } from "@/lib/probet";
 import { AdminFixtureConfigurator } from "@/pages/admin-fixture-configurator";
@@ -558,7 +559,8 @@ export default function AdminPage() {
       <h2 className="sr-only">{heading}</h2>
       {tab === "tips" ? <PackageManager /> : tab === "users" ? <UserManager /> : tab === "support" ? <AdminSupportInbox /> : null}
       <AdminReferralAccess visible={tab === "referrals"} />
-      <p className="mt-5 flex items-start gap-2 text-xs text-muted-foreground"><Check className="h-4 w-4 shrink-0 text-win" />Wallet balances and payment records cannot be changed from this portal. Existing access remains available until its expiry.</p>
+      <AdminAffiliateCommissions visible={tab === "referrals"} />
+      <p className="mt-5 flex items-start gap-2 text-xs text-muted-foreground"><Check className="h-4 w-4 shrink-0 text-win" />Affiliate payouts are sent manually through M-Pesa, then recorded here. User wallet and provider payment records remain unchanged.</p>
     </AppShell>
   );
 }

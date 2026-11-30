@@ -29,5 +29,6 @@ export * from "./accounts";
 export * from "./referrals";
 export * from "./referral-portal-access";
 export * from "./referral-commissions";
+export * from "./affiliate-payout-requests";
 export * from "./tip-packages";
 export * from "./support-messages";

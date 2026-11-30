@@ -512,6 +512,7 @@ export interface ReferralPortalCommission {
   commissionDiamonds: number;
   createdAt: string;
   legacy: boolean;
+  payoutEligible: boolean;
 }
 
 export type ReferralPortalRefereeRequestedRole = typeof ReferralPortalRefereeRequestedRole[keyof typeof ReferralPortalRefereeRequestedRole];
@@ -556,6 +557,43 @@ export type ReferralPortalDashboardTotals = {
   diamondsEarned: number;
 };
 
+export interface AffiliatePayoutWallet {
+  /** @minimum 0 */
+  availableDiamonds: number;
+  /** @minimum 0 */
+  pendingDiamonds: number;
+  /** @minimum 0 */
+  paidDiamonds: number;
+  /** @minimum 0 */
+  totalEarnedDiamonds: number;
+}
+
+export type AffiliatePayoutHistoryItemStatus = typeof AffiliatePayoutHistoryItemStatus[keyof typeof AffiliatePayoutHistoryItemStatus];
+
+
+export const AffiliatePayoutHistoryItemStatus = {
+  pending: 'pending',
+  approved: 'approved',
+  paid: 'paid',
+  rejected: 'rejected',
+} as const;
+
+export interface AffiliatePayoutHistoryItem {
+  id: string;
+  /** @minimum 1 */
+  amountDiamonds: number;
+  mpesaPhone: string;
+  mpesaName: string;
+  status: AffiliatePayoutHistoryItemStatus;
+  requestedAt: string;
+  /** @nullable */
+  reviewedAt: string | null;
+  /** @nullable */
+  paidAt: string | null;
+  /** @nullable */
+  paymentReference: string | null;
+}
+
 export interface ReferralPortalDashboard {
   viewerRole: ReferralPortalDashboardViewerRole;
   /**
@@ -567,6 +605,118 @@ export interface ReferralPortalDashboard {
   referees: ReferralPortalReferee[];
   referrals: ReferralPortalReferral[];
   commissions: ReferralPortalCommission[];
+  payoutWallet: AffiliatePayoutWallet;
+  payoutRequests: AffiliatePayoutHistoryItem[];
+}
+
+export interface AffiliatePayoutRequestInput {
+  /**
+     * @minLength 10
+     * @maxLength 20
+     */
+  mpesaPhone: string;
+  /**
+     * @minLength 2
+     * @maxLength 100
+     */
+  mpesaName: string;
+  /** @minimum 1 */
+  amountDiamonds: number;
+}
+
+export type AffiliatePayoutReviewInputAction = typeof AffiliatePayoutReviewInputAction[keyof typeof AffiliatePayoutReviewInputAction];
+
+
+export const AffiliatePayoutReviewInputAction = {
+  approve: 'approve',
+  reject: 'reject',
+  mark_paid: 'mark_paid',
+} as const;
+
+export interface AffiliatePayoutReviewInput {
+  action: AffiliatePayoutReviewInputAction;
+  /**
+     * @minLength 3
+     * @maxLength 80
+     */
+  paymentReference?: string;
+}
+
+export type AdminAffiliatePayoutRequestStatus = typeof AdminAffiliatePayoutRequestStatus[keyof typeof AdminAffiliatePayoutRequestStatus];
+
+
+export const AdminAffiliatePayoutRequestStatus = {
+  pending: 'pending',
+  approved: 'approved',
+  paid: 'paid',
+  rejected: 'rejected',
+} as const;
+
+export interface AdminAffiliatePayoutRequest {
+  id: string;
+  accountId: string;
+  username: string;
+  fullName: string;
+  email: string;
+  /** @minimum 1 */
+  amountDiamonds: number;
+  mpesaPhone: string;
+  mpesaName: string;
+  status: AdminAffiliatePayoutRequestStatus;
+  requestedAt: string;
+  /** @nullable */
+  reviewedAt: string | null;
+  /** @nullable */
+  paidAt: string | null;
+  /** @nullable */
+  paymentReference: string | null;
+}
+
+export type AdminAffiliateCommissionSummaryStatus = typeof AdminAffiliateCommissionSummaryStatus[keyof typeof AdminAffiliateCommissionSummaryStatus];
+
+
+export const AdminAffiliateCommissionSummaryStatus = {
+  approved: 'approved',
+  revoked: 'revoked',
+} as const;
+
+export interface AdminAffiliateCommissionSummary {
+  accountId: string;
+  username: string;
+  fullName: string;
+  email: string;
+  status: AdminAffiliateCommissionSummaryStatus;
+  /** @minimum 0 */
+  referralCount: number;
+  /** @minimum 0 */
+  totalEarnedDiamonds: number;
+  /** @minimum 0 */
+  availableDiamonds: number;
+  /** @minimum 0 */
+  pendingDiamonds: number;
+  /** @minimum 0 */
+  paidDiamonds: number;
+}
+
+export type AdminAffiliatePayoutOverviewTotals = {
+  /** @minimum 0 */
+  affiliateCount: number;
+  /** @minimum 0 */
+  activeAffiliateCount: number;
+  /** @minimum 0 */
+  totalEarnedDiamonds: number;
+  /** @minimum 0 */
+  availableDiamonds: number;
+  /** @minimum 0 */
+  pendingDiamonds: number;
+  /** @minimum 0 */
+  paidDiamonds: number;
+};
+
+export interface AdminAffiliatePayoutOverview {
+  totals: AdminAffiliatePayoutOverviewTotals;
+  affiliates: AdminAffiliateCommissionSummary[];
+  requests: AdminAffiliatePayoutRequest[];
 }
 
 export interface Wallet {

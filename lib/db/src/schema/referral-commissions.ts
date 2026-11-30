@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, integer, index, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+import { check, integer, index, pgTable, text, timestamp, uniqueIndex, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { referrals } from "./referrals";
 import { transactions } from "./transactions";
@@ -12,6 +12,7 @@ export const referralCommissions = pgTable("probet_referral_commissions", {
   packageTitle: text("package_title").notNull(),
   purchaseDiamonds: integer("purchase_diamonds").notNull(),
   commissionDiamonds: integer("commission_diamonds").notNull(),
+  payoutEligible: boolean("payout_eligible").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   check("probet_referral_commission_purchase_positive", sql`${table.purchaseDiamonds} > 0`),

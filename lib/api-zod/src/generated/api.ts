@@ -703,6 +703,15 @@ export const getReferralPortalDashboardResponseCommissionsItemPurchaseDiamondsMi
 
 export const getReferralPortalDashboardResponseCommissionsItemCommissionDiamondsMin = 0;
 
+export const getReferralPortalDashboardResponsePayoutWalletAvailableDiamondsMin = 0;
+
+export const getReferralPortalDashboardResponsePayoutWalletPendingDiamondsMin = 0;
+
+export const getReferralPortalDashboardResponsePayoutWalletPaidDiamondsMin = 0;
+
+export const getReferralPortalDashboardResponsePayoutWalletTotalEarnedDiamondsMin = 0;
+
+
 
 
 export const GetReferralPortalDashboardResponse = zod.object({
@@ -751,8 +760,57 @@ export const GetReferralPortalDashboardResponse = zod.object({
   "purchaseDiamonds": zod.number().int().min(getReferralPortalDashboardResponseCommissionsItemPurchaseDiamondsMin),
   "commissionDiamonds": zod.number().int().min(getReferralPortalDashboardResponseCommissionsItemCommissionDiamondsMin),
   "createdAt": zod.coerce.date(),
-  "legacy": zod.boolean()
+  "legacy": zod.boolean(),
+  "payoutEligible": zod.boolean()
+})),
+  "payoutWallet": zod.object({
+  "availableDiamonds": zod.number().int().min(getReferralPortalDashboardResponsePayoutWalletAvailableDiamondsMin),
+  "pendingDiamonds": zod.number().int().min(getReferralPortalDashboardResponsePayoutWalletPendingDiamondsMin),
+  "paidDiamonds": zod.number().int().min(getReferralPortalDashboardResponsePayoutWalletPaidDiamondsMin),
+  "totalEarnedDiamonds": zod.number().int().min(getReferralPortalDashboardResponsePayoutWalletTotalEarnedDiamondsMin)
+}),
+  "payoutRequests": zod.array(zod.object({
+  "id": zod.string(),
+  "amountDiamonds": zod.number().int().min(1),
+  "mpesaPhone": zod.string(),
+  "mpesaName": zod.string(),
+  "status": zod.enum(['pending', 'approved', 'paid', 'rejected']),
+  "requestedAt": zod.coerce.date(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "paidAt": zod.coerce.date().nullable(),
+  "paymentReference": zod.string().nullable()
 }))
+})
+
+
+export const createAffiliatePayoutRequestBodyMpesaPhoneMin = 10;
+export const createAffiliatePayoutRequestBodyMpesaPhoneMax = 20;
+
+export const createAffiliatePayoutRequestBodyMpesaNameMin = 2;
+export const createAffiliatePayoutRequestBodyMpesaNameMax = 100;
+
+
+
+
+export const CreateAffiliatePayoutRequestBody = zod.object({
+  "mpesaPhone": zod.string().min(createAffiliatePayoutRequestBodyMpesaPhoneMin).max(createAffiliatePayoutRequestBodyMpesaPhoneMax),
+  "mpesaName": zod.string().min(createAffiliatePayoutRequestBodyMpesaNameMin).max(createAffiliatePayoutRequestBodyMpesaNameMax),
+  "amountDiamonds": zod.number().int().min(1)
+})
+
+
+
+
+export const CreateAffiliatePayoutRequestResponse = zod.object({
+  "id": zod.string(),
+  "amountDiamonds": zod.number().int().min(1),
+  "mpesaPhone": zod.string(),
+  "mpesaName": zod.string(),
+  "status": zod.enum(['pending', 'approved', 'paid', 'rejected']),
+  "requestedAt": zod.coerce.date(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "paidAt": zod.coerce.date().nullable(),
+  "paymentReference": zod.string().nullable()
 })
 
 
@@ -768,6 +826,108 @@ export const GetAdminReferralPortalAccessResponseItem = zod.object({
   "hasPortalPassword": zod.boolean()
 })
 export const GetAdminReferralPortalAccessResponse = zod.array(GetAdminReferralPortalAccessResponseItem)
+
+
+export const getAdminAffiliatePayoutOverviewResponseTotalsAffiliateCountMin = 0;
+
+export const getAdminAffiliatePayoutOverviewResponseTotalsActiveAffiliateCountMin = 0;
+
+export const getAdminAffiliatePayoutOverviewResponseTotalsTotalEarnedDiamondsMin = 0;
+
+export const getAdminAffiliatePayoutOverviewResponseTotalsAvailableDiamondsMin = 0;
+
+export const getAdminAffiliatePayoutOverviewResponseTotalsPendingDiamondsMin = 0;
+
+export const getAdminAffiliatePayoutOverviewResponseTotalsPaidDiamondsMin = 0;
+
+export const getAdminAffiliatePayoutOverviewResponseAffiliatesItemReferralCountMin = 0;
+
+export const getAdminAffiliatePayoutOverviewResponseAffiliatesItemTotalEarnedDiamondsMin = 0;
+
+export const getAdminAffiliatePayoutOverviewResponseAffiliatesItemAvailableDiamondsMin = 0;
+
+export const getAdminAffiliatePayoutOverviewResponseAffiliatesItemPendingDiamondsMin = 0;
+
+export const getAdminAffiliatePayoutOverviewResponseAffiliatesItemPaidDiamondsMin = 0;
+
+
+
+
+export const GetAdminAffiliatePayoutOverviewResponse = zod.object({
+  "totals": zod.object({
+  "affiliateCount": zod.number().int().min(getAdminAffiliatePayoutOverviewResponseTotalsAffiliateCountMin),
+  "activeAffiliateCount": zod.number().int().min(getAdminAffiliatePayoutOverviewResponseTotalsActiveAffiliateCountMin),
+  "totalEarnedDiamonds": zod.number().int().min(getAdminAffiliatePayoutOverviewResponseTotalsTotalEarnedDiamondsMin),
+  "availableDiamonds": zod.number().int().min(getAdminAffiliatePayoutOverviewResponseTotalsAvailableDiamondsMin),
+  "pendingDiamonds": zod.number().int().min(getAdminAffiliatePayoutOverviewResponseTotalsPendingDiamondsMin),
+  "paidDiamonds": zod.number().int().min(getAdminAffiliatePayoutOverviewResponseTotalsPaidDiamondsMin)
+}),
+  "affiliates": zod.array(zod.object({
+  "accountId": zod.string(),
+  "username": zod.string(),
+  "fullName": zod.string(),
+  "email": zod.string(),
+  "status": zod.enum(['approved', 'revoked']),
+  "referralCount": zod.number().int().min(getAdminAffiliatePayoutOverviewResponseAffiliatesItemReferralCountMin),
+  "totalEarnedDiamonds": zod.number().int().min(getAdminAffiliatePayoutOverviewResponseAffiliatesItemTotalEarnedDiamondsMin),
+  "availableDiamonds": zod.number().int().min(getAdminAffiliatePayoutOverviewResponseAffiliatesItemAvailableDiamondsMin),
+  "pendingDiamonds": zod.number().int().min(getAdminAffiliatePayoutOverviewResponseAffiliatesItemPendingDiamondsMin),
+  "paidDiamonds": zod.number().int().min(getAdminAffiliatePayoutOverviewResponseAffiliatesItemPaidDiamondsMin)
+})),
+  "requests": zod.array(zod.object({
+  "id": zod.string(),
+  "accountId": zod.string(),
+  "username": zod.string(),
+  "fullName": zod.string(),
+  "email": zod.string(),
+  "amountDiamonds": zod.number().int().min(1),
+  "mpesaPhone": zod.string(),
+  "mpesaName": zod.string(),
+  "status": zod.enum(['pending', 'approved', 'paid', 'rejected']),
+  "requestedAt": zod.coerce.date(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "paidAt": zod.coerce.date().nullable(),
+  "paymentReference": zod.string().nullable()
+}))
+})
+
+
+export const reviewAffiliatePayoutRequestPathPayoutIdMax = 100;
+
+
+
+export const ReviewAffiliatePayoutRequestParams = zod.object({
+  "payoutId": zod.coerce.string().min(1).max(reviewAffiliatePayoutRequestPathPayoutIdMax)
+})
+
+export const reviewAffiliatePayoutRequestBodyPaymentReferenceMin = 3;
+export const reviewAffiliatePayoutRequestBodyPaymentReferenceMax = 80;
+
+
+
+export const ReviewAffiliatePayoutRequestBody = zod.object({
+  "action": zod.enum(['approve', 'reject', 'mark_paid']),
+  "paymentReference": zod.string().min(reviewAffiliatePayoutRequestBodyPaymentReferenceMin).max(reviewAffiliatePayoutRequestBodyPaymentReferenceMax).optional()
+})
+
+
+
+
+export const ReviewAffiliatePayoutRequestResponse = zod.object({
+  "id": zod.string(),
+  "accountId": zod.string(),
+  "username": zod.string(),
+  "fullName": zod.string(),
+  "email": zod.string(),
+  "amountDiamonds": zod.number().int().min(1),
+  "mpesaPhone": zod.string(),
+  "mpesaName": zod.string(),
+  "status": zod.enum(['pending', 'approved', 'paid', 'rejected']),
+  "requestedAt": zod.coerce.date(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "paidAt": zod.coerce.date().nullable(),
+  "paymentReference": zod.string().nullable()
+})
 
 
 export const registerReferralAffiliateBodyEmailMax = 254;

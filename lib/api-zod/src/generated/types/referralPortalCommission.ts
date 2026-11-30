@@ -17,4 +17,5 @@ export interface ReferralPortalCommission {
   commissionDiamonds: number;
   createdAt: Date;
   legacy: boolean;
+  payoutEligible: boolean;
 }

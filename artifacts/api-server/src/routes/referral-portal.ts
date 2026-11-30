@@ -1,9 +1,10 @@
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
-import { randomBytes } from "node:crypto";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { randomBytes, randomUUID } from "node:crypto";
 import { rateLimit } from "express-rate-limit";
 import {
   accounts,
+  affiliatePayoutRequests,
   accountSessions,
   db,
   purchases,
@@ -16,8 +17,11 @@ import {
   SignInAffiliatePortalBody,
   SignInAffiliatePortalResponse,
   GetReferralPortalDashboardResponse,
+  CreateAffiliatePayoutRequestBody,
+  CreateAffiliatePayoutRequestResponse,
 } from "@workspace/api-zod";
 import { createReferralCode, REFERRAL_BONUS_DIAMONDS } from "../lib/referrals.js";
+import { calculateAffiliatePayoutBalances, normalizeMpesaNumber } from "../lib/affiliate-payouts.js";
 import {
   clearSessionCookie,
   createSessionRecord,
@@ -30,6 +34,7 @@ import { hasActiveTipAccess, tipAccessExpiresAt } from "../lib/tip-access.js";
 
 const router: IRouter = Router();
 const signInLimit = rateLimit({ windowMs: 15 * 60_000, limit: 12, standardHeaders: true, legacyHeaders: false, validate: false });
+const payoutRequestLimit = rateLimit({ windowMs: 60 * 60_000, limit: 5, standardHeaders: true, legacyHeaders: false, validate: false });
 
 router.use("/portal", (req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
@@ -55,6 +60,39 @@ function requireAccount(req: Request, res: Response, next: NextFunction): void {
     return;
   }
   next();
+}
+
+function payoutHistoryItem(row: typeof affiliatePayoutRequests.$inferSelect) {
+  return {
+    id: row.id,
+    amountDiamonds: row.amountDiamonds,
+    mpesaPhone: row.mpesaPhone,
+    mpesaName: row.mpesaName,
+    status: row.status,
+    requestedAt: row.requestedAt.toISOString(),
+    reviewedAt: row.reviewedAt?.toISOString() ?? null,
+    paidAt: row.paidAt?.toISOString() ?? null,
+    paymentReference: row.paymentReference,
+  };
+}
+
+async function getPayoutWallet(accountId: string) {
+  const [commissionTotal] = await db.select({
+    total: sql<string>`coalesce(sum(${referralCommissions.commissionDiamonds}), 0)`,
+  }).from(referralCommissions)
+    .innerJoin(referrals, eq(referralCommissions.referralId, referrals.id))
+    .where(and(
+      eq(referrals.referrerAccountId, accountId),
+      eq(referralCommissions.payoutEligible, true),
+    ));
+  const requests = await db.select().from(affiliatePayoutRequests)
+    .where(eq(affiliatePayoutRequests.accountId, accountId))
+    .orderBy(desc(affiliatePayoutRequests.requestedAt));
+  const wallet = calculateAffiliatePayoutBalances(
+    Number(commissionTotal?.total ?? 0),
+    requests.map((request) => ({ amountDiamonds: request.amountDiamonds, status: request.status })),
+  );
+  return { wallet, requests: requests.map(payoutHistoryItem) };
 }
 
 async function requireAffiliatePortalSession(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -226,6 +264,7 @@ router.get("/portal/referral-dashboard", requireAccount, requireAffiliatePortalS
         packageTitle: referralCommissions.packageTitle,
         purchaseDiamonds: referralCommissions.purchaseDiamonds,
         commissionDiamonds: referralCommissions.commissionDiamonds,
+         payoutEligible: referralCommissions.payoutEligible,
         createdAt: referralCommissions.createdAt,
       }).from(referralCommissions)
         .where(inArray(referralCommissions.referralId, referralIds))
@@ -297,6 +336,7 @@ router.get("/portal/referral-dashboard", requireAccount, requireAffiliatePortalS
         commissionDiamonds: REFERRAL_BONUS_DIAMONDS,
         createdAt: row.rewardedAt.toISOString(),
         legacy: true,
+         payoutEligible: false,
       } : null,
       sales,
     };
@@ -330,9 +370,16 @@ router.get("/portal/referral-dashboard", requireAccount, requireAffiliatePortalS
         commissionDiamonds: sale.commissionDiamonds,
         createdAt: sale.createdAt.toISOString(),
         legacy: false,
+         payoutEligible: sale.payoutEligible,
       }));
     }),
   ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const payoutState = mainAdmin
+    ? {
+        wallet: { totalEarnedDiamonds: 0, availableDiamonds: 0, pendingDiamonds: 0, paidDiamonds: 0 },
+        requests: [],
+      }
+    : await getPayoutWallet(accountId);
 
   res.json(GetReferralPortalDashboardResponse.parse({
     viewerRole,
@@ -346,7 +393,79 @@ router.get("/portal/referral-dashboard", requireAccount, requireAffiliatePortalS
     referees: refereeSummaries,
     referrals: referralSummaries.map(({ legacyCommission: _legacy, sales: _sales, referrerAccountId: _referrerId, purchased: _purchased, ...row }) => row),
     commissions,
+    payoutWallet: payoutState.wallet,
+    payoutRequests: payoutState.requests,
   }));
+});
+
+router.post("/portal/payout-requests", payoutRequestLimit, requireAccount, requireAffiliatePortalSession, async (req, res): Promise<void> => {
+  const parsed = CreateAffiliatePayoutRequestBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Enter a valid M-Pesa number, account name, and whole-Diamond amount." });
+    return;
+  }
+  const phone = normalizeMpesaNumber(parsed.data.mpesaPhone);
+  const mpesaName = parsed.data.mpesaName.trim();
+  if (!phone || mpesaName.length < 2 || mpesaName.length > 100) {
+    res.status(400).json({ error: "Enter a valid Kenyan M-Pesa number and account name." });
+    return;
+  }
+
+  const accountId = req.probetAccountId!;
+  const result = await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT id FROM probet_accounts WHERE id = ${accountId} FOR UPDATE`);
+    const [access] = await tx.select({
+      status: referralPortalAccess.status,
+      requestedRole: referralPortalAccess.requestedRole,
+    }).from(referralPortalAccess)
+      .where(eq(referralPortalAccess.accountId, accountId))
+      .for("update")
+      .limit(1);
+    if (access?.status !== "approved" || access.requestedRole !== "referee") {
+      return { kind: "not-affiliate" as const };
+    }
+
+    const [commissionTotal] = await tx.select({
+      total: sql<string>`coalesce(sum(${referralCommissions.commissionDiamonds}), 0)`,
+    }).from(referralCommissions)
+      .innerJoin(referrals, eq(referralCommissions.referralId, referrals.id))
+      .where(and(
+        eq(referrals.referrerAccountId, accountId),
+        eq(referralCommissions.payoutEligible, true),
+      ));
+    const requests = await tx.select({
+      amountDiamonds: affiliatePayoutRequests.amountDiamonds,
+      status: affiliatePayoutRequests.status,
+    }).from(affiliatePayoutRequests)
+      .where(eq(affiliatePayoutRequests.accountId, accountId));
+    const wallet = calculateAffiliatePayoutBalances(
+      Number(commissionTotal?.total ?? 0),
+      requests,
+    );
+    if (parsed.data.amountDiamonds > wallet.availableDiamonds) {
+      return { kind: "insufficient" as const, availableDiamonds: wallet.availableDiamonds };
+    }
+
+    const [request] = await tx.insert(affiliatePayoutRequests).values({
+      id: randomUUID(),
+      accountId,
+      amountDiamonds: parsed.data.amountDiamonds,
+      mpesaPhone: phone,
+      mpesaName,
+      status: "pending",
+    }).returning();
+    return { kind: "created" as const, request };
+  });
+
+  if (result.kind === "not-affiliate") {
+    res.status(403).json({ error: "Only an active registered affiliate can request a payout." });
+    return;
+  }
+  if (result.kind === "insufficient") {
+    res.status(409).json({ error: `Only ${result.availableDiamonds} Diamonds are currently available for payout.` });
+    return;
+  }
+  res.status(201).json(CreateAffiliatePayoutRequestResponse.parse(payoutHistoryItem(result.request)));
 });
 
 export default router;

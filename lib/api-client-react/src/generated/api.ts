@@ -26,6 +26,8 @@ import type {
 
 import type {
   AccountLinkResult,
+  AdminAffiliatePayoutOverview,
+  AdminAffiliatePayoutRequest,
   AdminBootstrapInput,
   AdminLiveScoresResponse,
   AdminMatchResult,
@@ -33,6 +35,9 @@ import type {
   AdminTipPackage,
   AdminTipPackageInput,
   AdminUser,
+  AffiliatePayoutHistoryItem,
+  AffiliatePayoutRequestInput,
+  AffiliatePayoutReviewInput,
   AffiliatePortalSignInInput,
   AuthAction,
   AuthMe,
@@ -2205,6 +2210,88 @@ export function useGetReferralPortalDashboard<TData = Awaited<ReturnType<typeof 
 
 
 
+export const getCreateAffiliatePayoutRequestUrl = () => {
+
+
+
+
+  return `/api/portal/payout-requests`
+}
+
+export const createAffiliatePayoutRequest = async (affiliatePayoutRequestInput: AffiliatePayoutRequestInput, options?: Parameters<typeof customFetch>[1]): Promise<AffiliatePayoutHistoryItem> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AffiliatePayoutHistoryItem>(getCreateAffiliatePayoutRequestUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(affiliatePayoutRequestInput)
+  }
+);}
+
+
+
+
+
+export const getCreateAffiliatePayoutRequestMutationKey = () => ['createAffiliatePayoutRequest'] as const;
+
+export const getCreateAffiliatePayoutRequestMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAffiliatePayoutRequest>>, TError,CreateAffiliatePayoutRequestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createAffiliatePayoutRequest>>, TError,CreateAffiliatePayoutRequestMutationVariables, TContext> => {
+
+const mutationKey = getCreateAffiliatePayoutRequestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createAffiliatePayoutRequest>>, CreateAffiliatePayoutRequestMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createAffiliatePayoutRequest(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateAffiliatePayoutRequestMutationResult = NonNullable<Awaited<ReturnType<typeof createAffiliatePayoutRequest>>>
+    export type CreateAffiliatePayoutRequestMutationBody = BodyType<AffiliatePayoutRequestInput>
+    export type CreateAffiliatePayoutRequestMutationError = ErrorType<unknown>
+    export type CreateAffiliatePayoutRequestMutationVariables = {data: BodyType<AffiliatePayoutRequestInput>}
+
+    export const useCreateAffiliatePayoutRequest = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAffiliatePayoutRequest>>, TError,CreateAffiliatePayoutRequestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createAffiliatePayoutRequest>>,
+        TError,
+        CreateAffiliatePayoutRequestMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateAffiliatePayoutRequestMutationOptions(options), queryClient);
+    }
+
 export const getGetAdminReferralPortalAccessUrl = () => {
 
 
@@ -2299,6 +2386,184 @@ export function useGetAdminReferralPortalAccess<TData = Awaited<ReturnType<typeo
 
 
 
+
+export const getGetAdminAffiliatePayoutOverviewUrl = () => {
+
+
+
+
+  return `/api/admin/referral-portal/commissions`
+}
+
+export const getAdminAffiliatePayoutOverview = async ( options?: Parameters<typeof customFetch>[1]): Promise<AdminAffiliatePayoutOverview> => {
+
+  return customFetch<AdminAffiliatePayoutOverview>(getGetAdminAffiliatePayoutOverviewUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminAffiliatePayoutOverviewQueryKey = () => {
+    return [
+    `/api/admin/referral-portal/commissions`
+    ] as const;
+    }
+
+
+export const getGetAdminAffiliatePayoutOverviewQueryOptions = <TData = Awaited<ReturnType<typeof getAdminAffiliatePayoutOverview>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAffiliatePayoutOverview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminAffiliatePayoutOverviewQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminAffiliatePayoutOverview>>> = ({ signal }) => getAdminAffiliatePayoutOverview({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminAffiliatePayoutOverview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAdminAffiliatePayoutOverviewQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminAffiliatePayoutOverview>>>
+export type GetAdminAffiliatePayoutOverviewQueryError = ErrorType<unknown>
+
+
+export function useGetAdminAffiliatePayoutOverview<TData = Awaited<ReturnType<typeof getAdminAffiliatePayoutOverview>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAffiliatePayoutOverview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminAffiliatePayoutOverview>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminAffiliatePayoutOverview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminAffiliatePayoutOverview<TData = Awaited<ReturnType<typeof getAdminAffiliatePayoutOverview>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAffiliatePayoutOverview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminAffiliatePayoutOverview>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminAffiliatePayoutOverview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminAffiliatePayoutOverview<TData = Awaited<ReturnType<typeof getAdminAffiliatePayoutOverview>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAffiliatePayoutOverview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetAdminAffiliatePayoutOverview<TData = Awaited<ReturnType<typeof getAdminAffiliatePayoutOverview>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminAffiliatePayoutOverview>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAdminAffiliatePayoutOverviewQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getReviewAffiliatePayoutRequestUrl = (payoutId: string,) => {
+
+
+
+
+  return `/api/admin/referral-portal/payouts/${payoutId}`
+}
+
+export const reviewAffiliatePayoutRequest = async (payoutId: string,
+    affiliatePayoutReviewInput: AffiliatePayoutReviewInput, options?: Parameters<typeof customFetch>[1]): Promise<AdminAffiliatePayoutRequest> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AdminAffiliatePayoutRequest>(getReviewAffiliatePayoutRequestUrl(payoutId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(affiliatePayoutReviewInput)
+  }
+);}
+
+
+
+
+
+export const getReviewAffiliatePayoutRequestMutationKey = () => ['reviewAffiliatePayoutRequest'] as const;
+
+export const getReviewAffiliatePayoutRequestMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewAffiliatePayoutRequest>>, TError,ReviewAffiliatePayoutRequestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reviewAffiliatePayoutRequest>>, TError,ReviewAffiliatePayoutRequestMutationVariables, TContext> => {
+
+const mutationKey = getReviewAffiliatePayoutRequestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reviewAffiliatePayoutRequest>>, ReviewAffiliatePayoutRequestMutationVariables> = (props) => {
+          const {payoutId,data} = props ?? {};
+
+          return  reviewAffiliatePayoutRequest(payoutId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReviewAffiliatePayoutRequestMutationResult = NonNullable<Awaited<ReturnType<typeof reviewAffiliatePayoutRequest>>>
+    export type ReviewAffiliatePayoutRequestMutationBody = BodyType<AffiliatePayoutReviewInput>
+    export type ReviewAffiliatePayoutRequestMutationError = ErrorType<unknown>
+    export type ReviewAffiliatePayoutRequestMutationVariables = {payoutId: string;data: BodyType<AffiliatePayoutReviewInput>}
+
+    export const useReviewAffiliatePayoutRequest = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewAffiliatePayoutRequest>>, TError,ReviewAffiliatePayoutRequestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reviewAffiliatePayoutRequest>>,
+        TError,
+        ReviewAffiliatePayoutRequestMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReviewAffiliatePayoutRequestMutationOptions(options), queryClient);
+    }
 
 export const getRegisterReferralAffiliateUrl = () => {
 

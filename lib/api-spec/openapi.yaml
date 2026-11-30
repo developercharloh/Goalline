@@ -336,6 +336,21 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ReferralPortalDashboard" }
+  /portal/payout-requests:
+    post:
+      operationId: createAffiliatePayoutRequest
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AffiliatePayoutRequestInput" }
+      responses:
+        "201":
+          description: Diamond payout request submitted for admin review
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AffiliatePayoutHistoryItem" }
   /admin/referral-portal/access:
     get:
       operationId: getAdminReferralPortalAccess
@@ -348,6 +363,36 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/AdminReferralPortalAccess" }
+  /admin/referral-portal/commissions:
+    get:
+      operationId: getAdminAffiliatePayoutOverview
+      tags: [admin]
+      responses:
+        "200":
+          description: Commission balances and payout requests for all registered affiliates
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminAffiliatePayoutOverview" }
+  /admin/referral-portal/payouts/{payoutId}:
+    patch:
+      operationId: reviewAffiliatePayoutRequest
+      tags: [admin]
+      parameters:
+        - in: path
+          name: payoutId
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AffiliatePayoutReviewInput" }
+      responses:
+        "200":
+          description: Payout request reviewed or recorded as paid
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminAffiliatePayoutRequest" }
   /admin/referral-portal/affiliates:
     post:
       operationId: registerReferralAffiliate
@@ -811,7 +856,7 @@ components:
         diamondsEarned: { type: integer, minimum: 0 }
     ReferralPortalCommission:
       type: object
-      required: [referralId, referrerUsername, referredUsername, packageTitle, purchaseDiamonds, commissionDiamonds, createdAt, legacy]
+      required: [referralId, referrerUsername, referredUsername, packageTitle, purchaseDiamonds, commissionDiamonds, createdAt, legacy, payoutEligible]
       properties:
         referralId: { type: string }
         referrerUsername: { type: string }
@@ -821,6 +866,7 @@ components:
         commissionDiamonds: { type: integer, minimum: 0 }
         createdAt: { type: string, format: date-time }
         legacy: { type: boolean }
+        payoutEligible: { type: boolean }
     ReferralPortalReferee:
       type: object
       required: [accountId, username, fullName, requestedRole, invitedCount, purchasedCount, diamondsSpent, diamondsEarned]
@@ -835,7 +881,7 @@ components:
         diamondsEarned: { type: integer, minimum: 0 }
     ReferralPortalDashboard:
       type: object
-      required: [viewerRole, referralCode, totals, referees, referrals, commissions]
+      required: [viewerRole, referralCode, totals, referees, referrals, commissions, payoutWallet, payoutRequests]
       properties:
         viewerRole: { type: string, enum: [referee, admin] }
         referralCode: { type: string, minLength: 16, maxLength: 16 }
@@ -856,6 +902,98 @@ components:
         commissions:
           type: array
           items: { $ref: "#/components/schemas/ReferralPortalCommission" }
+        payoutWallet: { $ref: "#/components/schemas/AffiliatePayoutWallet" }
+        payoutRequests:
+          type: array
+          items: { $ref: "#/components/schemas/AffiliatePayoutHistoryItem" }
+    AffiliatePayoutWallet:
+      type: object
+      required: [availableDiamonds, pendingDiamonds, paidDiamonds, totalEarnedDiamonds]
+      properties:
+        availableDiamonds: { type: integer, minimum: 0 }
+        pendingDiamonds: { type: integer, minimum: 0 }
+        paidDiamonds: { type: integer, minimum: 0 }
+        totalEarnedDiamonds: { type: integer, minimum: 0 }
+    AffiliatePayoutRequestInput:
+      type: object
+      required: [mpesaPhone, mpesaName, amountDiamonds]
+      properties:
+        mpesaPhone:
+          type: string
+          minLength: 10
+          maxLength: 20
+        mpesaName: { type: string, minLength: 2, maxLength: 100 }
+        amountDiamonds: { type: integer, minimum: 1 }
+    AffiliatePayoutReviewInput:
+      type: object
+      required: [action]
+      properties:
+        action: { type: string, enum: [approve, reject, mark_paid] }
+        paymentReference: { type: string, minLength: 3, maxLength: 80 }
+    AffiliatePayoutHistoryItem:
+      type: object
+      required: [id, amountDiamonds, mpesaPhone, mpesaName, status, requestedAt, reviewedAt, paidAt, paymentReference]
+      properties:
+        id: { type: string }
+        amountDiamonds: { type: integer, minimum: 1 }
+        mpesaPhone: { type: string }
+        mpesaName: { type: string }
+        status: { type: string, enum: [pending, approved, paid, rejected] }
+        requestedAt: { type: string, format: date-time }
+        reviewedAt: { type: ["string", "null"], format: date-time }
+        paidAt: { type: ["string", "null"], format: date-time }
+        paymentReference: { type: ["string", "null"] }
+    AdminAffiliatePayoutRequest:
+      type: object
+      required: [id, accountId, username, fullName, email, amountDiamonds, mpesaPhone, mpesaName, status, requestedAt, reviewedAt, paidAt, paymentReference]
+      properties:
+        id: { type: string }
+        accountId: { type: string }
+        username: { type: string }
+        fullName: { type: string }
+        email: { type: string }
+        amountDiamonds: { type: integer, minimum: 1 }
+        mpesaPhone: { type: string }
+        mpesaName: { type: string }
+        status: { type: string, enum: [pending, approved, paid, rejected] }
+        requestedAt: { type: string, format: date-time }
+        reviewedAt: { type: ["string", "null"], format: date-time }
+        paidAt: { type: ["string", "null"], format: date-time }
+        paymentReference: { type: ["string", "null"] }
+    AdminAffiliateCommissionSummary:
+      type: object
+      required: [accountId, username, fullName, email, status, referralCount, totalEarnedDiamonds, availableDiamonds, pendingDiamonds, paidDiamonds]
+      properties:
+        accountId: { type: string }
+        username: { type: string }
+        fullName: { type: string }
+        email: { type: string }
+        status: { type: string, enum: [approved, revoked] }
+        referralCount: { type: integer, minimum: 0 }
+        totalEarnedDiamonds: { type: integer, minimum: 0 }
+        availableDiamonds: { type: integer, minimum: 0 }
+        pendingDiamonds: { type: integer, minimum: 0 }
+        paidDiamonds: { type: integer, minimum: 0 }
+    AdminAffiliatePayoutOverview:
+      type: object
+      required: [totals, affiliates, requests]
+      properties:
+        totals:
+          type: object
+          required: [affiliateCount, activeAffiliateCount, totalEarnedDiamonds, availableDiamonds, pendingDiamonds, paidDiamonds]
+          properties:
+            affiliateCount: { type: integer, minimum: 0 }
+            activeAffiliateCount: { type: integer, minimum: 0 }
+            totalEarnedDiamonds: { type: integer, minimum: 0 }
+            availableDiamonds: { type: integer, minimum: 0 }
+            pendingDiamonds: { type: integer, minimum: 0 }
+            paidDiamonds: { type: integer, minimum: 0 }
+        affiliates:
+          type: array
+          items: { $ref: "#/components/schemas/AdminAffiliateCommissionSummary" }
+        requests:
+          type: array
+          items: { $ref: "#/components/schemas/AdminAffiliatePayoutRequest" }
     Wallet:
       type: object
       required: [balance, currency, isDemo, paymentsEnabled, provider]
