@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Link } from "wouter";
 import { useGetAuthMe, useGetDashboard } from "@workspace/api-client-react";
-import { Gem, Wallet, ShieldCheck } from "lucide-react";
+import { ExternalLink, Gem, ShieldCheck, Users, Wallet } from "lucide-react";
 import { AppShell, ErrorCard, Sk } from "@/components/app-shell";
 import { Logo, Wordmark } from "@/components/brand";
 import { TipCard } from "@/components/tip-card";
 import { TopUpDialog } from "@/components/topup-dialog";
 import { errMsg, money } from "@/lib/probet";
+import { REFERRAL_PORTAL_URL } from "@/lib/portal-host";
 
 export function DashboardView({ guest = false, name }: { guest?: boolean; name?: string }) {
   const { data, isLoading, error, refetch } = useGetDashboard();
@@ -51,6 +52,23 @@ export function DashboardView({ guest = false, name }: { guest?: boolean; name?:
         <h2 className="font-display text-3xl font-extrabold" data-testid="text-greeting">Hello, {displayName}</h2>
         <p className="text-muted-foreground">Analyze. Predict. Win.</p>
       </div>
+
+      {!guest && (
+        <a
+          href={REFERRAL_PORTAL_URL}
+          data-testid="link-referral-portal-dashboard"
+          className="glass mt-4 inline-flex max-w-full items-center gap-3 rounded-2xl px-4 py-3 transition-colors hover:border-primary/40 hover:bg-primary/5"
+        >
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
+            <Users className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-bold">Referral portal</span>
+            <span className="block text-xs text-muted-foreground">Separate portal for referral tracking and approvals</span>
+          </span>
+          <ExternalLink className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        </a>
+      )}
 
       {isLoading ? (
         <div className="grid gap-4 mt-6"><Sk className="h-28" /><Sk className="h-56" /><Sk className="h-32" /></div>
