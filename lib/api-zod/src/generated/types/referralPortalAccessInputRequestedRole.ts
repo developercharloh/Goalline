@@ -11,5 +11,4 @@ export type ReferralPortalAccessInputRequestedRole = typeof ReferralPortalAccess
 
 export const ReferralPortalAccessInputRequestedRole = {
   referee: 'referee',
-  admin: 'admin',
 } as const;

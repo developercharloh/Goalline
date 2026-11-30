@@ -735,12 +735,13 @@ components:
       type: object
       required: [requestedRole]
       properties:
-        requestedRole: { type: string, enum: [referee, admin] }
+        requestedRole: { type: string, enum: [referee] }
     ReferralPortalAccessActionInput:
       type: object
       required: [action]
       properties:
         action: { type: string, enum: [approve, revoke] }
+        approvedRole: { type: string, enum: [referee, admin] }
     AdminReferralPortalAccess:
       type: object
       required: [accountId, username, fullName, email, requestedRole, status, requestedAt, reviewedAt]

@@ -416,7 +416,6 @@ export type ReferralPortalAccessInputRequestedRole = typeof ReferralPortalAccess
 
 export const ReferralPortalAccessInputRequestedRole = {
   referee: 'referee',
-  admin: 'admin',
 } as const;
 
 export interface ReferralPortalAccessInput {
@@ -431,8 +430,17 @@ export const ReferralPortalAccessActionInputAction = {
   revoke: 'revoke',
 } as const;
 
+export type ReferralPortalAccessActionInputApprovedRole = typeof ReferralPortalAccessActionInputApprovedRole[keyof typeof ReferralPortalAccessActionInputApprovedRole];
+
+
+export const ReferralPortalAccessActionInputApprovedRole = {
+  referee: 'referee',
+  admin: 'admin',
+} as const;
+
 export interface ReferralPortalAccessActionInput {
   action: ReferralPortalAccessActionInputAction;
+  approvedRole?: ReferralPortalAccessActionInputApprovedRole;
 }
 
 export type AdminReferralPortalAccessRequestedRole = typeof AdminReferralPortalAccessRequestedRole[keyof typeof AdminReferralPortalAccessRequestedRole];

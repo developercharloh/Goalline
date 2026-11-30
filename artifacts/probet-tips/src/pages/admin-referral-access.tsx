@@ -53,8 +53,15 @@ export default function AdminReferralAccess({ visible }: { visible: boolean }) {
     if (!open) setDismissedKey(pendingKey);
   }
 
-  function decide(item: AdminReferralPortalAccess, action: "approve" | "revoke") {
-    updateAccess.mutate({ accountId: item.accountId, data: { action } });
+  function decide(
+    item: AdminReferralPortalAccess,
+    action: "approve" | "revoke",
+    approvedRole?: "referee" | "admin",
+  ) {
+    updateAccess.mutate({
+      accountId: item.accountId,
+      data: { action, ...(approvedRole ? { approvedRole } : {}) },
+    });
   }
 
   const approved = (accessQuery.data ?? []).filter((item) => item.status === "approved");
@@ -68,7 +75,7 @@ export default function AdminReferralAccess({ visible }: { visible: boolean }) {
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Separate staff portal</p>
               <h2 id="referral-access-heading" className="mt-1 font-display text-xl font-extrabold">Referral portal access</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Approve sign-up requests and remove portal access when needed.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Approve first-time sign-ins once, then revoke access when needed.</p>
             </div>
             <a href={REFERRAL_PORTAL_URL} target="_blank" rel="noreferrer" data-testid="link-open-referral-portal" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-3 py-2 text-sm font-bold hover:bg-secondary">
               Open portal <ExternalLink className="h-4 w-4" aria-hidden="true" />
@@ -110,9 +117,9 @@ export default function AdminReferralAccess({ visible }: { visible: boolean }) {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>Referral portal access request</DialogTitle>
+            <DialogTitle>Referral portal approval request</DialogTitle>
             <DialogDescription>
-              Each applicant must already have a ProBet Tips account. Approval grants access to the separate referral portal.
+              A successful first sign-in creates this request. Approval grants ongoing access; choose referee or portal admin.
             </DialogDescription>
           </DialogHeader>
           {pending.length === 0 ? (
@@ -130,9 +137,12 @@ export default function AdminReferralAccess({ visible }: { visible: boolean }) {
                     </div>
                     <span className="shrink-0 rounded-full border border-gold/20 bg-gold/10 px-2.5 py-1 text-xs font-bold text-gold">Pending</span>
                   </div>
-                  <div className="mt-4 flex justify-end">
-                    <button type="button" onClick={() => decide(item, "approve")} disabled={updateAccess.isPending} data-testid={`button-approve-portal-request-${item.accountId}`} className="btn-blue inline-flex min-h-10 items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold disabled:opacity-60">
-                      <Check className="h-4 w-4" aria-hidden="true" />Approve access
+                  <div className="mt-4 flex flex-wrap justify-end gap-2">
+                    <button type="button" onClick={() => decide(item, "approve", "referee")} disabled={updateAccess.isPending} data-testid={`button-approve-referee-portal-request-${item.accountId}`} className="btn-blue inline-flex min-h-10 items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold disabled:opacity-60">
+                      <Check className="h-4 w-4" aria-hidden="true" />Approve as referee
+                    </button>
+                    <button type="button" onClick={() => decide(item, "approve", "admin")} disabled={updateAccess.isPending} data-testid={`button-approve-admin-portal-request-${item.accountId}`} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-primary/30 px-4 py-2 text-sm font-bold text-primary hover:bg-primary/10 disabled:opacity-60">
+                      <UserRoundCheck className="h-4 w-4" aria-hidden="true" />Approve as portal admin
                     </button>
                   </div>
                 </article>
@@ -158,7 +168,7 @@ function AccessGroup({
   empty: string;
   items: AdminReferralPortalAccess[];
   action?: "approve" | "revoke";
-  onDecision?: (item: AdminReferralPortalAccess, action: "approve" | "revoke") => void;
+  onDecision?: (item: AdminReferralPortalAccess, action: "approve" | "revoke", approvedRole?: "referee" | "admin") => void;
   busy?: boolean;
 }) {
   return (
@@ -181,12 +191,21 @@ function AccessGroup({
                   Requested {formatDate(item.requestedAt)}{item.reviewedAt ? ` · Reviewed ${formatDate(item.reviewedAt)}` : ""}
                 </p>
               </div>
-              {action && onDecision && (
+              {action === "approve" && onDecision ? (
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => onDecision(item, "approve", "referee")} disabled={busy} data-testid={`button-approve-referee-portal-access-${item.accountId}`} className="btn-blue inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-bold disabled:opacity-60">
+                    <Check className="h-4 w-4" aria-hidden="true" />Approve referee
+                  </button>
+                  <button type="button" onClick={() => onDecision(item, "approve", "admin")} disabled={busy} data-testid={`button-approve-admin-portal-access-${item.accountId}`} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-primary/30 px-4 py-2 text-sm font-bold text-primary hover:bg-primary/10 disabled:opacity-60">
+                    <UserRoundCheck className="h-4 w-4" aria-hidden="true" />Approve portal admin
+                  </button>
+                </div>
+              ) : action && onDecision ? (
                 <button type="button" onClick={() => onDecision(item, action)} disabled={busy} data-testid={`button-${action}-portal-access-${item.accountId}`} className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-bold disabled:opacity-60 ${action === "approve" ? "btn-blue" : "border border-loss/30 text-loss hover:bg-loss/10"}`}>
-                  {action === "approve" ? <Check className="h-4 w-4" /> : <X className="h-4 w-4" />}
-                  {action === "approve" ? "Approve" : "Revoke access"}
+                  <X className="h-4 w-4" />
+                  Revoke access
                 </button>
-              )}
+              ) : null}
               {!action && <span className="rounded-full border border-border px-3 py-1 text-xs font-semibold text-muted-foreground">Revoked</span>}
             </article>
           ))}

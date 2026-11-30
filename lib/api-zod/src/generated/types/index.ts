@@ -63,6 +63,7 @@ export * from './purchaseResult';
 export * from './referralPortalAccess';
 export * from './referralPortalAccessActionInput';
 export * from './referralPortalAccessActionInputAction';
+export * from './referralPortalAccessActionInputApprovedRole';
 export * from './referralPortalAccessInput';
 export * from './referralPortalAccessInputRequestedRole';
 export * from './referralPortalAccessRequestedRole';

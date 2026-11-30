@@ -56,6 +56,18 @@ function accessResponse(row: typeof referralPortalAccess.$inferSelect | undefine
     : { status: "not_requested" as const, requestedRole: "none" as const, requestedAt: null, reviewedAt: null };
 }
 
+async function ensurePendingAccessRequest(accountId: string) {
+  await db.insert(referralPortalAccess).values({
+    accountId,
+    requestedRole: "referee",
+    status: "pending",
+  }).onConflictDoNothing({ target: referralPortalAccess.accountId });
+  const [row] = await db.select().from(referralPortalAccess)
+    .where(eq(referralPortalAccess.accountId, accountId))
+    .limit(1);
+  return row;
+}
+
 router.get("/portal/access-request", requireAccount, async (req, res): Promise<void> => {
   if (req.probetAccountRole === "admin") {
     res.json(GetReferralPortalAccessResponse.parse({
@@ -66,16 +78,14 @@ router.get("/portal/access-request", requireAccount, async (req, res): Promise<v
     }));
     return;
   }
-  const [row] = await db.select().from(referralPortalAccess)
-    .where(eq(referralPortalAccess.accountId, req.probetAccountId!))
-    .limit(1);
+  const row = await ensurePendingAccessRequest(req.probetAccountId!);
   res.json(GetReferralPortalAccessResponse.parse(accessResponse(row)));
 });
 
 router.post("/portal/access-request", requireAccount, async (req, res): Promise<void> => {
   const input = RequestReferralPortalAccessBody.safeParse(req.body);
   if (!input.success) {
-    res.status(400).json({ error: "Choose whether you are applying as a referee or portal admin." });
+    res.status(400).json({ error: "Could not create a referral access request." });
     return;
   }
 
@@ -99,12 +109,12 @@ router.post("/portal/access-request", requireAccount, async (req, res): Promise<
 
   const [row] = await db.insert(referralPortalAccess).values({
     accountId,
-    requestedRole: input.data.requestedRole,
+    requestedRole: "referee",
     status: "pending",
   }).onConflictDoUpdate({
     target: referralPortalAccess.accountId,
     set: {
-      requestedRole: input.data.requestedRole,
+      requestedRole: "referee",
       status: "pending",
       requestedAt: new Date(),
       reviewedAt: null,

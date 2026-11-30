@@ -201,10 +201,8 @@ export default function ReferralPortalPage() {
       refetchOnWindowFocus: true,
     },
   });
-  const [requestedRole, setRequestedRole] = useState<"referee" | "admin">("referee");
-
   function submitRequest() {
-    requestAccess.mutate({ data: { requestedRole } }, {
+    requestAccess.mutate({ data: { requestedRole: "referee" } }, {
       onSuccess: () => {
         void queryClient.invalidateQueries({ queryKey: getGetReferralPortalAccessQueryKey() });
       },
@@ -231,33 +229,20 @@ export default function ReferralPortalPage() {
             {access.data?.status === "pending" ? <Clock3 className="h-7 w-7" /> : <ShieldCheck className="h-7 w-7" />}
           </div>
           <h2 className="mt-4 text-center font-display text-2xl font-extrabold">
-            {access.data?.status === "pending" ? "Request under review" : access.data?.status === "revoked" ? "Portal access revoked" : "Apply for portal access"}
+            {access.data?.status === "pending" ? "Approval pending" : access.data?.status === "revoked" ? "Portal access revoked" : "Approval pending"}
           </h2>
           <p className="mx-auto mt-2 max-w-lg text-center text-sm leading-relaxed text-muted-foreground">
             {access.data?.status === "pending"
-              ? "Your request has been sent to the main administrator. You will be able to use the portal after approval."
+              ? "Your sign-in request has been sent to the main administrator. You can sign in normally; referral data will unlock after approval."
               : access.data?.status === "revoked"
-                ? "Your previous access was revoked. You may submit a new request for review."
-                : "You need an existing ProBet Tips account to apply. The main administrator must approve every request before portal data is available."}
+                ? "Your portal access was revoked by the main administrator. You may request approval again."
+                : "Your access request is being prepared for the main administrator."}
           </p>
 
-          {access.data?.status !== "pending" && (
-            <div className="mt-6 grid gap-3 sm:grid-cols-2">
-              <button type="button" onClick={() => setRequestedRole("referee")} aria-pressed={requestedRole === "referee"} data-testid="button-request-role-referee" className={`rounded-2xl border p-4 text-left transition-colors ${requestedRole === "referee" ? "border-primary bg-primary/10" : "border-border bg-background/30 hover:bg-secondary/50"}`}>
-                <span className="block font-bold">Referee</span>
-                <span className="mt-1 block text-sm text-muted-foreground">Track people you invite and your Diamond commissions.</span>
-              </button>
-              <button type="button" onClick={() => setRequestedRole("admin")} aria-pressed={requestedRole === "admin"} data-testid="button-request-role-admin" className={`rounded-2xl border p-4 text-left transition-colors ${requestedRole === "admin" ? "border-primary bg-primary/10" : "border-border bg-background/30 hover:bg-secondary/50"}`}>
-                <span className="block font-bold">Portal admin</span>
-                <span className="mt-1 block text-sm text-muted-foreground">View referral activity across approved team members.</span>
-              </button>
-            </div>
-          )}
-
           {requestAccess.error && <p className="mt-4 rounded-xl border border-loss/30 bg-loss/10 p-3 text-sm text-loss" role="alert">{errMsg(requestAccess.error)}</p>}
-          {access.data?.status !== "pending" && (
+          {access.data?.status === "revoked" && (
             <button type="button" onClick={submitRequest} disabled={requestAccess.isPending} data-testid="button-submit-portal-access" className="btn-blue mt-5 w-full rounded-xl py-3 font-bold disabled:opacity-60">
-              {requestAccess.isPending ? "Submitting request…" : access.data?.status === "revoked" ? "Request access again" : "Submit access request"}
+              {requestAccess.isPending ? "Submitting request…" : "Request access again"}
             </button>
           )}
         </section>

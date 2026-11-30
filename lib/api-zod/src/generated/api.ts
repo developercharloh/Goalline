@@ -658,7 +658,7 @@ export const GetReferralPortalAccessResponse = zod.object({
 
 
 export const RequestReferralPortalAccessBody = zod.object({
-  "requestedRole": zod.enum(['referee', 'admin'])
+  "requestedRole": zod.enum(['referee'])
 })
 
 export const RequestReferralPortalAccessResponse = zod.object({
@@ -770,7 +770,8 @@ export const UpdateAdminReferralPortalAccessParams = zod.object({
 })
 
 export const UpdateAdminReferralPortalAccessBody = zod.object({
-  "action": zod.enum(['approve', 'revoke'])
+  "action": zod.enum(['approve', 'revoke']),
+  "approvedRole": zod.enum(['referee', 'admin']).optional()
 })
 
 export const UpdateAdminReferralPortalAccessResponse = zod.object({

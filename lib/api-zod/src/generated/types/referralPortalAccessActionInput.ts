@@ -6,7 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ReferralPortalAccessActionInputAction } from './referralPortalAccessActionInputAction';
+import type { ReferralPortalAccessActionInputApprovedRole } from './referralPortalAccessActionInputApprovedRole';
 
 export interface ReferralPortalAccessActionInput {
   action: ReferralPortalAccessActionInputAction;
+  approvedRole?: ReferralPortalAccessActionInputApprovedRole;
 }

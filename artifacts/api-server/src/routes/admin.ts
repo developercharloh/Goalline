@@ -194,6 +194,9 @@ router.patch("/admin/referral-portal/access/:accountId", async (req, res): Promi
   const [updated] = await db.update(referralPortalAccess)
     .set({
       status: input.data.action === "approve" ? "approved" : "revoked",
+      ...(input.data.action === "approve" && input.data.approvedRole
+        ? { requestedRole: input.data.approvedRole }
+        : {}),
       reviewedAt: new Date(),
       reviewedByAccountId: req.probetAccountId ?? null,
     })
