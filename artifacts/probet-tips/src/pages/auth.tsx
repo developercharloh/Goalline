@@ -9,7 +9,7 @@ import {
 import { AlertCircle, Eye, EyeOff, LockKeyhole, Mail, UserRound } from "lucide-react";
 import { BrandArtwork, Logo } from "@/components/brand";
 import { errMsg } from "@/lib/probet";
-import { isAdminPortalHost, isReferralPortalHost } from "@/lib/portal-host";
+import { isAdminPortalHost, isReferralPortalHost, USER_APP_URL } from "@/lib/portal-host";
 
 function AuthFrame({ children, title, subtitle }: { children: ReactNode; title: string; subtitle: string }) {
   return (
@@ -176,6 +176,7 @@ export function SignInPage() {
   const signIn = useSignIn();
   const queryClient = useQueryClient();
   const [, setLocation] = useLocation();
+  const referralPortal = isReferralPortalHost();
   const params = new URLSearchParams(window.location.search);
   const requestedReturnTo = params.get("returnTo");
   const returnTo = safeReturnTo(requestedReturnTo);
@@ -199,17 +200,31 @@ export function SignInPage() {
   }
 
   return (
-    <AuthFrame title="Welcome Back" subtitle="Sign in with your email or username and password.">
+    <AuthFrame
+      title="Welcome Back"
+      subtitle={referralPortal ? "Sign in with your ProBet Tips email and password." : "Sign in with your email or username and password."}
+    >
       <form onSubmit={submit} className="grid gap-4" data-testid="form-signin">
         {accountCreated && <p className="rounded-xl border border-win/30 bg-win/10 p-3 text-sm text-win" role="status">Account created. Sign in to continue.</p>}
-        <Field label="Email or username" name="identifier" autoComplete="username" placeholder="Email address or username" maxLength={254} />
+        <Field
+          label={referralPortal ? "Email address" : "Email or username"}
+          name="identifier"
+          type={referralPortal ? "email" : "text"}
+          autoComplete={referralPortal ? "email" : "username"}
+          placeholder={referralPortal ? "Email address" : "Email address or username"}
+          maxLength={254}
+        />
         <Field label="Password" name="password" type="password" autoComplete="current-password" minLength={1} maxLength={128} />
         <FormError message={signIn.error ? errMsg(signIn.error) : ""} />
         <button disabled={signIn.isPending} className="btn-blue rounded-xl py-3 font-bold disabled:opacity-60" data-testid="button-signin">
           {signIn.isPending ? "Signing in…" : "Sign In"}
         </button>
         <p className="text-center text-sm text-muted-foreground">
-          New to ProBet Tips? <Link href="/sign-up" className="font-bold text-primary">Create account</Link>
+          {referralPortal ? (
+            <>Need a ProBet Tips account? <a href={`${USER_APP_URL}/sign-up`} className="font-bold text-primary">Create one on ProBet Tips</a></>
+          ) : (
+            <>New to ProBet Tips? <Link href="/sign-up" className="font-bold text-primary">Create account</Link></>
+          )}
         </p>
         {import.meta.env.VITE_CLERK_PUBLISHABLE_KEY && (
           <p className="text-center text-xs text-muted-foreground">

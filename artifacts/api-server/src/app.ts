@@ -28,6 +28,17 @@ app.use(
           statusCode: res.statusCode,
         };
       },
+      err(error: unknown) {
+        const name = error && typeof error === "object" && "name" in error && typeof error.name === "string"
+          ? error.name
+          : "Error";
+        const candidate = error && typeof error === "object" ? error as { code?: unknown; cause?: unknown } : undefined;
+        const cause = candidate?.cause && typeof candidate.cause === "object"
+          ? candidate.cause as { code?: unknown }
+          : undefined;
+        const code = typeof candidate?.code === "string" ? candidate.code : cause?.code;
+        return { type: name, ...(typeof code === "string" ? { code } : {}) };
+      },
     },
   }),
 );

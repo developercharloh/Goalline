@@ -204,6 +204,7 @@ function AppRoutes({ legacyAvailable }: { legacyAvailable: boolean }) {
     return <div className="grid min-h-[60vh] place-items-center text-sm text-muted-foreground">Opening the Admin portal…</div>;
   }
   if (adminPortalHost && adminPath) return <Redirect to="/" />;
+  if (referralPortalHost && path === "/sign-up") return <Redirect to="/sign-in" />;
   if ((adminPortalHost || referralPortalHost) && path !== "/" && !isPublicAuthRoute) return <Redirect to="/" />;
 
   if (auth.isLoading) return <div className="grid min-h-[60vh] place-items-center text-sm text-muted-foreground">Checking your account…</div>;
@@ -215,7 +216,7 @@ function AppRoutes({ legacyAvailable }: { legacyAvailable: boolean }) {
     );
   }
   if (!adminPortalHost && path === "/" && !auth.data?.account) {
-    return <Redirect to="/sign-up" />;
+    return <Redirect to={referralPortalHost ? "/sign-in" : "/sign-up"} />;
   }
   if (!isPublicAuthRoute && !auth.data?.account) {
     const returnTo = `${window.location.pathname}${window.location.search}`;

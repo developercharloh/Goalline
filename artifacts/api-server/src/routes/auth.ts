@@ -26,6 +26,7 @@ import {
   setSessionCookie,
   verifyPassword,
 } from "../lib/account-session.js";
+import { databaseErrorCode } from "../lib/database-errors.js";
 import { linkLegacyAccountData } from "../lib/wallet-identity.js";
 import { createReferralCode } from "../lib/referrals.js";
 
@@ -139,8 +140,8 @@ router.post("/auth/signup", signUpLimit, async (req, res): Promise<void> => {
     });
     res.status(201).json(SignUpResponse.parse({ account: publicAccount(account) }));
   } catch (error) {
-    if ((error as { code?: string }).code === "23505") {
-      res.status(409).json({ error: "That email address or username is already in use." });
+    if (databaseErrorCode(error) === "23505") {
+      res.status(409).json({ error: "That email address or username is already in use. Try signing in or use different details." });
       return;
     }
     throw error;
@@ -218,7 +219,7 @@ router.patch("/auth/profile", requireAccount, async (req, res): Promise<void> =>
     }
     res.json(UpdateAccountProfileResponse.parse({ account: publicAccount(account) }));
   } catch (error) {
-    if ((error as { code?: string }).code === "23505") {
+    if (databaseErrorCode(error) === "23505") {
       res.status(409).json({ error: "That username is already in use." });
       return;
     }
@@ -248,7 +249,7 @@ router.post("/auth/link-legacy", requireCustomSession, async (req, res): Promise
       message: "Your previous wallet, purchases, deposits and community messages are now linked.",
     }));
   } catch (error) {
-    if ((error as { code?: string }).code === "23505") {
+    if (databaseErrorCode(error) === "23505") {
       res.status(409).json({ error: "That previous account is already linked to another profile." });
       return;
     }
