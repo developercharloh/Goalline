@@ -29,6 +29,7 @@ import type {
   AdminBootstrapInput,
   AdminLiveScoresResponse,
   AdminMatchResult,
+  AdminReferralPortalAccess,
   AdminTipPackage,
   AdminTipPackageInput,
   AdminUser,
@@ -54,6 +55,10 @@ import type {
   ProfileInput,
   PurchaseInput,
   PurchaseResult,
+  ReferralPortalAccess,
+  ReferralPortalAccessActionInput,
+  ReferralPortalAccessInput,
+  ReferralPortalDashboard,
   ReferralSummary,
   SignInInput,
   SignUpInput,
@@ -2021,6 +2026,456 @@ export function useGetReferralSummary<TData = Awaited<ReturnType<typeof getRefer
 
 
 
+
+export const getGetReferralPortalAccessUrl = () => {
+
+
+
+
+  return `/api/portal/access-request`
+}
+
+export const getReferralPortalAccess = async ( options?: Parameters<typeof customFetch>[1]): Promise<ReferralPortalAccess> => {
+
+  return customFetch<ReferralPortalAccess>(getGetReferralPortalAccessUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetReferralPortalAccessQueryKey = () => {
+    return [
+    `/api/portal/access-request`
+    ] as const;
+    }
+
+
+export const getGetReferralPortalAccessQueryOptions = <TData = Awaited<ReturnType<typeof getReferralPortalAccess>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReferralPortalAccess>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReferralPortalAccessQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReferralPortalAccess>>> = ({ signal }) => getReferralPortalAccess({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReferralPortalAccess>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetReferralPortalAccessQueryResult = NonNullable<Awaited<ReturnType<typeof getReferralPortalAccess>>>
+export type GetReferralPortalAccessQueryError = ErrorType<unknown>
+
+
+export function useGetReferralPortalAccess<TData = Awaited<ReturnType<typeof getReferralPortalAccess>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReferralPortalAccess>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReferralPortalAccess>>,
+          TError,
+          Awaited<ReturnType<typeof getReferralPortalAccess>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetReferralPortalAccess<TData = Awaited<ReturnType<typeof getReferralPortalAccess>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReferralPortalAccess>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReferralPortalAccess>>,
+          TError,
+          Awaited<ReturnType<typeof getReferralPortalAccess>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetReferralPortalAccess<TData = Awaited<ReturnType<typeof getReferralPortalAccess>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReferralPortalAccess>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetReferralPortalAccess<TData = Awaited<ReturnType<typeof getReferralPortalAccess>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReferralPortalAccess>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetReferralPortalAccessQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRequestReferralPortalAccessUrl = () => {
+
+
+
+
+  return `/api/portal/access-request`
+}
+
+export const requestReferralPortalAccess = async (referralPortalAccessInput: ReferralPortalAccessInput, options?: Parameters<typeof customFetch>[1]): Promise<ReferralPortalAccess> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ReferralPortalAccess>(getRequestReferralPortalAccessUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(referralPortalAccessInput)
+  }
+);}
+
+
+
+
+
+export const getRequestReferralPortalAccessMutationKey = () => ['requestReferralPortalAccess'] as const;
+
+export const getRequestReferralPortalAccessMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestReferralPortalAccess>>, TError,RequestReferralPortalAccessMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestReferralPortalAccess>>, TError,RequestReferralPortalAccessMutationVariables, TContext> => {
+
+const mutationKey = getRequestReferralPortalAccessMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestReferralPortalAccess>>, RequestReferralPortalAccessMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  requestReferralPortalAccess(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestReferralPortalAccessMutationResult = NonNullable<Awaited<ReturnType<typeof requestReferralPortalAccess>>>
+    export type RequestReferralPortalAccessMutationBody = BodyType<ReferralPortalAccessInput>
+    export type RequestReferralPortalAccessMutationError = ErrorType<unknown>
+    export type RequestReferralPortalAccessMutationVariables = {data: BodyType<ReferralPortalAccessInput>}
+
+    export const useRequestReferralPortalAccess = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestReferralPortalAccess>>, TError,RequestReferralPortalAccessMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof requestReferralPortalAccess>>,
+        TError,
+        RequestReferralPortalAccessMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRequestReferralPortalAccessMutationOptions(options), queryClient);
+    }
+
+export const getGetReferralPortalDashboardUrl = () => {
+
+
+
+
+  return `/api/portal/referral-dashboard`
+}
+
+export const getReferralPortalDashboard = async ( options?: Parameters<typeof customFetch>[1]): Promise<ReferralPortalDashboard> => {
+
+  return customFetch<ReferralPortalDashboard>(getGetReferralPortalDashboardUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetReferralPortalDashboardQueryKey = () => {
+    return [
+    `/api/portal/referral-dashboard`
+    ] as const;
+    }
+
+
+export const getGetReferralPortalDashboardQueryOptions = <TData = Awaited<ReturnType<typeof getReferralPortalDashboard>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReferralPortalDashboard>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetReferralPortalDashboardQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReferralPortalDashboard>>> = ({ signal }) => getReferralPortalDashboard({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReferralPortalDashboard>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetReferralPortalDashboardQueryResult = NonNullable<Awaited<ReturnType<typeof getReferralPortalDashboard>>>
+export type GetReferralPortalDashboardQueryError = ErrorType<unknown>
+
+
+export function useGetReferralPortalDashboard<TData = Awaited<ReturnType<typeof getReferralPortalDashboard>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReferralPortalDashboard>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReferralPortalDashboard>>,
+          TError,
+          Awaited<ReturnType<typeof getReferralPortalDashboard>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetReferralPortalDashboard<TData = Awaited<ReturnType<typeof getReferralPortalDashboard>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReferralPortalDashboard>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getReferralPortalDashboard>>,
+          TError,
+          Awaited<ReturnType<typeof getReferralPortalDashboard>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetReferralPortalDashboard<TData = Awaited<ReturnType<typeof getReferralPortalDashboard>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReferralPortalDashboard>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetReferralPortalDashboard<TData = Awaited<ReturnType<typeof getReferralPortalDashboard>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReferralPortalDashboard>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetReferralPortalDashboardQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAdminReferralPortalAccessUrl = () => {
+
+
+
+
+  return `/api/admin/referral-portal/access`
+}
+
+export const getAdminReferralPortalAccess = async ( options?: Parameters<typeof customFetch>[1]): Promise<AdminReferralPortalAccess[]> => {
+
+  return customFetch<AdminReferralPortalAccess[]>(getGetAdminReferralPortalAccessUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminReferralPortalAccessQueryKey = () => {
+    return [
+    `/api/admin/referral-portal/access`
+    ] as const;
+    }
+
+
+export const getGetAdminReferralPortalAccessQueryOptions = <TData = Awaited<ReturnType<typeof getAdminReferralPortalAccess>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminReferralPortalAccess>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminReferralPortalAccessQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminReferralPortalAccess>>> = ({ signal }) => getAdminReferralPortalAccess({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminReferralPortalAccess>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAdminReferralPortalAccessQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminReferralPortalAccess>>>
+export type GetAdminReferralPortalAccessQueryError = ErrorType<unknown>
+
+
+export function useGetAdminReferralPortalAccess<TData = Awaited<ReturnType<typeof getAdminReferralPortalAccess>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminReferralPortalAccess>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminReferralPortalAccess>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminReferralPortalAccess>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminReferralPortalAccess<TData = Awaited<ReturnType<typeof getAdminReferralPortalAccess>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminReferralPortalAccess>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminReferralPortalAccess>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminReferralPortalAccess>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminReferralPortalAccess<TData = Awaited<ReturnType<typeof getAdminReferralPortalAccess>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminReferralPortalAccess>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetAdminReferralPortalAccess<TData = Awaited<ReturnType<typeof getAdminReferralPortalAccess>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminReferralPortalAccess>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAdminReferralPortalAccessQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateAdminReferralPortalAccessUrl = (accountId: string,) => {
+
+
+
+
+  return `/api/admin/referral-portal/access/${accountId}`
+}
+
+export const updateAdminReferralPortalAccess = async (accountId: string,
+    referralPortalAccessActionInput: ReferralPortalAccessActionInput, options?: Parameters<typeof customFetch>[1]): Promise<AdminReferralPortalAccess> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AdminReferralPortalAccess>(getUpdateAdminReferralPortalAccessUrl(accountId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(referralPortalAccessActionInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateAdminReferralPortalAccessMutationKey = () => ['updateAdminReferralPortalAccess'] as const;
+
+export const getUpdateAdminReferralPortalAccessMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminReferralPortalAccess>>, TError,UpdateAdminReferralPortalAccessMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAdminReferralPortalAccess>>, TError,UpdateAdminReferralPortalAccessMutationVariables, TContext> => {
+
+const mutationKey = getUpdateAdminReferralPortalAccessMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAdminReferralPortalAccess>>, UpdateAdminReferralPortalAccessMutationVariables> = (props) => {
+          const {accountId,data} = props ?? {};
+
+          return  updateAdminReferralPortalAccess(accountId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAdminReferralPortalAccessMutationResult = NonNullable<Awaited<ReturnType<typeof updateAdminReferralPortalAccess>>>
+    export type UpdateAdminReferralPortalAccessMutationBody = BodyType<ReferralPortalAccessActionInput>
+    export type UpdateAdminReferralPortalAccessMutationError = ErrorType<unknown>
+    export type UpdateAdminReferralPortalAccessMutationVariables = {accountId: string;data: BodyType<ReferralPortalAccessActionInput>}
+
+    export const useUpdateAdminReferralPortalAccess = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAdminReferralPortalAccess>>, TError,UpdateAdminReferralPortalAccessMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateAdminReferralPortalAccess>>,
+        TError,
+        UpdateAdminReferralPortalAccessMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateAdminReferralPortalAccessMutationOptions(options), queryClient);
+    }
 
 export const getPurchaseTipsUrl = () => {
 

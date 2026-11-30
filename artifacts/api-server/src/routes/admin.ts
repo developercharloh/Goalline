@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { and, desc, eq, ilike, inArray, or } from "drizzle-orm";
 import { rateLimit } from "express-rate-limit";
-import { accounts, db, supportMessages, tipEntries, tipPackages } from "@workspace/db";
+import { accounts, db, referralPortalAccess, supportMessages, tipEntries, tipPackages } from "@workspace/db";
 import {
   ConfigureAdminFixturesBody,
   ConfigureAdminFixturesResponse,
@@ -24,6 +24,10 @@ import {
   SendAdminSupportMessageBody,
   SendAdminSupportMessageParams,
   SendAdminSupportMessageResponse,
+  GetAdminReferralPortalAccessResponse,
+  UpdateAdminReferralPortalAccessBody,
+  UpdateAdminReferralPortalAccessParams,
+  UpdateAdminReferralPortalAccessResponse,
 } from "@workspace/api-zod";
 import { randomUUID } from "node:crypto";
 import { publicAccount } from "../lib/account-session.js";
@@ -125,6 +129,94 @@ function isUniqueViolation(error: unknown): boolean {
 }
 
 router.use("/admin", requireAdmin);
+
+function adminReferralPortalAccessResponse(row: {
+  accountId: string;
+  username: string;
+  fullName: string;
+  email: string;
+  requestedRole: "admin" | "referee";
+  status: "pending" | "approved" | "revoked";
+  requestedAt: Date;
+  reviewedAt: Date | null;
+}) {
+  return {
+    ...row,
+    requestedAt: row.requestedAt.toISOString(),
+    reviewedAt: row.reviewedAt?.toISOString() ?? null,
+  };
+}
+
+router.get("/admin/referral-portal/access", async (_req, res): Promise<void> => {
+  const rows = await db.select({
+    accountId: referralPortalAccess.accountId,
+    username: accounts.username,
+    fullName: accounts.fullName,
+    email: accounts.email,
+    requestedRole: referralPortalAccess.requestedRole,
+    status: referralPortalAccess.status,
+    requestedAt: referralPortalAccess.requestedAt,
+    reviewedAt: referralPortalAccess.reviewedAt,
+  }).from(referralPortalAccess)
+    .innerJoin(accounts, eq(referralPortalAccess.accountId, accounts.id))
+    .orderBy(desc(referralPortalAccess.requestedAt));
+  const ordered = [...rows].sort((a, b) => {
+    if (a.status === "pending" && b.status !== "pending") return -1;
+    if (b.status === "pending" && a.status !== "pending") return 1;
+    return b.requestedAt.getTime() - a.requestedAt.getTime();
+  }).map(adminReferralPortalAccessResponse);
+  res.json(GetAdminReferralPortalAccessResponse.parse(ordered));
+});
+
+router.patch("/admin/referral-portal/access/:accountId", async (req, res): Promise<void> => {
+  const params = UpdateAdminReferralPortalAccessParams.safeParse(req.params);
+  const input = UpdateAdminReferralPortalAccessBody.safeParse(req.body);
+  if (!params.success || !input.success) {
+    res.status(400).json({ error: "Choose a valid access update." });
+    return;
+  }
+  const [current] = await db.select().from(referralPortalAccess)
+    .where(eq(referralPortalAccess.accountId, params.data.accountId))
+    .limit(1);
+  if (!current) {
+    res.status(404).json({ error: "Referral portal access request not found." });
+    return;
+  }
+  if (input.data.action === "approve" && current.status !== "pending") {
+    res.status(409).json({ error: "Only pending requests can be approved." });
+    return;
+  }
+  if (input.data.action === "revoke" && current.status !== "approved") {
+    res.status(409).json({ error: "Only approved access can be revoked." });
+    return;
+  }
+
+  const [updated] = await db.update(referralPortalAccess)
+    .set({
+      status: input.data.action === "approve" ? "approved" : "revoked",
+      reviewedAt: new Date(),
+      reviewedByAccountId: req.probetAccountId ?? null,
+    })
+    .where(eq(referralPortalAccess.accountId, params.data.accountId))
+    .returning();
+  const [account] = await db.select({
+    username: accounts.username,
+    fullName: accounts.fullName,
+    email: accounts.email,
+  }).from(accounts).where(eq(accounts.id, params.data.accountId)).limit(1);
+  if (!updated || !account) {
+    res.status(404).json({ error: "Referral portal user not found." });
+    return;
+  }
+  res.json(UpdateAdminReferralPortalAccessResponse.parse(adminReferralPortalAccessResponse({
+    accountId: updated.accountId,
+    ...account,
+    requestedRole: updated.requestedRole,
+    status: updated.status,
+    requestedAt: updated.requestedAt,
+    reviewedAt: updated.reviewedAt,
+  })));
+});
 
 router.get("/admin/support/conversations", async (_req, res): Promise<void> => {
   const rows = await db.selectDistinctOn([supportMessages.accountId], {

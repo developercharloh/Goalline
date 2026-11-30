@@ -11,6 +11,7 @@ import {
 import { ShieldCheck, UserRound, Link2, Copy } from "lucide-react";
 import { AppShell, ErrorCard, PageHeader, Sk } from "@/components/app-shell";
 import { errMsg } from "@/lib/probet";
+import { REFERRAL_PORTAL_URL } from "@/lib/portal-host";
 
 export default function AccountPage() {
   const session = useGetAuthMe();
@@ -106,10 +107,10 @@ export default function AccountPage() {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-gold">Share the game plan</p><h2 className="font-display text-lg font-extrabold">Invite friends</h2></div>
-               <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/20 bg-gold/10 px-2.5 py-1 text-xs font-extrabold text-gold"><span aria-hidden="true">💎</span>10 Diamonds</span>
+               <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/20 bg-gold/10 px-2.5 py-1 text-xs font-extrabold text-gold"><span aria-hidden="true">💎</span>Up to 100 Diamonds</span>
             </div>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
-              Your friend must create an account through your invite link and complete their <strong className="text-foreground">first VIP purchase</strong>. Then you earn 10 Diamonds. One reward per friend; sign-up alone does not qualify.
+              Earn <strong className="text-foreground">10 Diamonds</strong> when an invited friend buys Daily VIP, <strong className="text-foreground">25</strong> for Weekly VIP, or <strong className="text-foreground">100</strong> for Monthly VIP. Commissions are credited after each successful purchase; signing up alone does not qualify.
             </p>
             {referral.isLoading ? <Sk className="mt-4 h-12" />
               : referral.error ? <div className="mt-3 rounded-xl border border-loss/25 bg-loss/5 p-3" role="alert">
@@ -134,6 +135,9 @@ export default function AccountPage() {
                       </button>
                     </div>
                     <p className="mt-2 text-[11px] text-muted-foreground" role="status" aria-live="polite">{copied ? "Invite link copied. Share it with a friend to get started." : "Share the link directly. Your friend needs to use it when creating their account."}</p>
+                    <a href={REFERRAL_PORTAL_URL} className="mt-4 inline-flex min-h-10 items-center rounded-xl border border-gold/30 px-4 py-2 text-sm font-bold text-gold hover:bg-gold/10" data-testid="link-referral-portal">
+                      Open referral portal
+                    </a>
                   </>
                 )}
           </div>

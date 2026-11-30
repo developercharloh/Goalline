@@ -9,7 +9,7 @@ import {
 import { AlertCircle, Eye, EyeOff, LockKeyhole, Mail, UserRound } from "lucide-react";
 import { BrandArtwork, Logo } from "@/components/brand";
 import { errMsg } from "@/lib/probet";
-import { isAdminPortalHost } from "@/lib/portal-host";
+import { isAdminPortalHost, isReferralPortalHost } from "@/lib/portal-host";
 
 function AuthFrame({ children, title, subtitle }: { children: ReactNode; title: string; subtitle: string }) {
   return (
@@ -193,7 +193,7 @@ export function SignInPage() {
       onSuccess: (result) => {
         queryClient.setQueryData(getGetAuthMeQueryKey(), { account: result.account, legacySession: false });
         queryClient.invalidateQueries();
-        setLocation(requestedReturnTo ? returnTo : isAdminPortalHost() ? "/" : returnTo);
+        setLocation(requestedReturnTo ? returnTo : isAdminPortalHost() || isReferralPortalHost() ? "/" : returnTo);
       },
     });
   }

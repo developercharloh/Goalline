@@ -36,9 +36,10 @@ _Populate as you build — short repo map plus pointers to the source-of-truth f
 - Clerk remains only as an optional authenticated bridge for older accounts. Never link a legacy Clerk account by matching its email; require both the legacy session and the new account session.
 - Admin roles are server-enforced. The reserved username `admin` cannot be claimed through public sign-up; public sign-up cannot set a role. Provision the first administrator through a private, secure setup.
 - Vercel production serves the admin portal on `admin-probet-tips.vercel.app`; the user site redirects `/admin` to that host, and admin APIs remain role-protected.
+- The referral portal uses `referrals-probet-tips.vercel.app`. The main admin can view it directly; all other referee and portal-admin users need a regular account plus main-admin approval. Only the main admin can approve or revoke portal access.
 - The only purchasable plans are Daily VIP (40 Diamonds for 1 day), Weekly VIP (100 Diamonds for 7 days), and Monthly VIP (300 Diamonds for 30 days). One Diamond is worth KES 1; Weekly VIP is marked Best Value. There is no free VIP plan.
 - VIP access expires independently of login sessions. Account sessions use a rolling one-year expiry; premium expiry does not sign users out.
-- A referral reward of 10 Diamonds is credited to the inviter's wallet once, after each referred account makes its first successful VIP purchase. The reward is spendable wallet credit.
+- Referral commissions are credited to the inviter after each successful VIP purchase: 10 Diamonds for Daily, 25 for Weekly, and 100 for Monthly. Commissions are spendable wallet credit; older one-time 10-Diamond rewards remain recorded.
 - Archived legacy package rows and purchases remain stored. Existing paid access remains visible only until its original expiry; archived plans cannot be repurchased.
 - Admins can add any number of matches to each VIP plan. They can enter fixtures manually or configure them from keyless OpenLigaDB feeds for supported leagues. OpenLigaDB suggestions use recent completed results; optional `FOOTBALL_DATA_API_TOKEN` adds Football-Data.org fixtures, score coverage, and standings-based suggestions. Admins review predictions and odds before saving. The admin portal refreshes scores on entry and every minute while open; Won/Lost remains an administrator decision, and provider details are not shown to customers.
 - Cashia remains under integration; PayHero is also being added for Safaricom M-Pesa Express while Cashia work continues. Never replace either provider without the user's request.
@@ -49,7 +50,7 @@ _Populate as you build — short repo map plus pointers to the source-of-truth f
 
 ## Product
 
-Responsive dashboard, email/password signup and login, profile management, an admin portal for profiles and VIP fixtures, package purchase confirmation and success, package-specific unlocked tips, referral rewards, wallet, transaction history, and a private support inbox. No withdrawals or bet placement.
+Responsive dashboard, email/password signup and login, profile management, an admin portal for profiles and VIP fixtures, package purchase confirmation and success, package-specific unlocked tips, a separately approved referral portal with commission reporting, wallet, transaction history, and a private support inbox. No withdrawals or bet placement.
 The public ChatBase/community chat was removed; users contact staff through the private support inbox. Stored community messages are retained unless the user explicitly asks to delete them.
 The Android app is a WebView wrapper that loads `https://probet-tips.site/`, so website deployments appear without an APK update. Native wrapper changes such as launcher icons require rebuilding the APK.
 

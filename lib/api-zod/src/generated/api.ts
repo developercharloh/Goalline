@@ -649,6 +649,142 @@ export const GetReferralSummaryResponse = zod.object({
 })
 
 
+export const GetReferralPortalAccessResponse = zod.object({
+  "status": zod.enum(['not_requested', 'pending', 'approved', 'revoked']),
+  "requestedRole": zod.enum(['none', 'referee', 'admin']),
+  "requestedAt": zod.coerce.date().nullable(),
+  "reviewedAt": zod.coerce.date().nullable()
+})
+
+
+export const RequestReferralPortalAccessBody = zod.object({
+  "requestedRole": zod.enum(['referee', 'admin'])
+})
+
+export const RequestReferralPortalAccessResponse = zod.object({
+  "status": zod.enum(['not_requested', 'pending', 'approved', 'revoked']),
+  "requestedRole": zod.enum(['none', 'referee', 'admin']),
+  "requestedAt": zod.coerce.date().nullable(),
+  "reviewedAt": zod.coerce.date().nullable()
+})
+
+
+export const getReferralPortalDashboardResponseReferralCodeMin = 16;
+export const getReferralPortalDashboardResponseReferralCodeMax = 16;
+
+export const getReferralPortalDashboardResponseTotalsInvitedCountMin = 0;
+
+export const getReferralPortalDashboardResponseTotalsPurchasedCountMin = 0;
+
+export const getReferralPortalDashboardResponseTotalsDiamondsSpentMin = 0;
+
+export const getReferralPortalDashboardResponseTotalsDiamondsEarnedMin = 0;
+
+export const getReferralPortalDashboardResponseRefereesItemInvitedCountMin = 0;
+
+export const getReferralPortalDashboardResponseRefereesItemPurchasedCountMin = 0;
+
+export const getReferralPortalDashboardResponseRefereesItemDiamondsSpentMin = 0;
+
+export const getReferralPortalDashboardResponseRefereesItemDiamondsEarnedMin = 0;
+
+export const getReferralPortalDashboardResponseReferralsItemPurchasedPackagesItemDiamondsMin = 0;
+
+export const getReferralPortalDashboardResponseReferralsItemDiamondsSpentMin = 0;
+
+export const getReferralPortalDashboardResponseReferralsItemDiamondsEarnedMin = 0;
+
+export const getReferralPortalDashboardResponseCommissionsItemPurchaseDiamondsMin = 0;
+
+export const getReferralPortalDashboardResponseCommissionsItemCommissionDiamondsMin = 0;
+
+
+
+export const GetReferralPortalDashboardResponse = zod.object({
+  "viewerRole": zod.enum(['referee', 'admin']),
+  "referralCode": zod.string().min(getReferralPortalDashboardResponseReferralCodeMin).max(getReferralPortalDashboardResponseReferralCodeMax),
+  "totals": zod.object({
+  "invitedCount": zod.number().int().min(getReferralPortalDashboardResponseTotalsInvitedCountMin),
+  "purchasedCount": zod.number().int().min(getReferralPortalDashboardResponseTotalsPurchasedCountMin),
+  "diamondsSpent": zod.number().int().min(getReferralPortalDashboardResponseTotalsDiamondsSpentMin),
+  "diamondsEarned": zod.number().int().min(getReferralPortalDashboardResponseTotalsDiamondsEarnedMin)
+}),
+  "referees": zod.array(zod.object({
+  "accountId": zod.string(),
+  "username": zod.string(),
+  "fullName": zod.string(),
+  "requestedRole": zod.enum(['referee', 'admin']),
+  "invitedCount": zod.number().int().min(getReferralPortalDashboardResponseRefereesItemInvitedCountMin),
+  "purchasedCount": zod.number().int().min(getReferralPortalDashboardResponseRefereesItemPurchasedCountMin),
+  "diamondsSpent": zod.number().int().min(getReferralPortalDashboardResponseRefereesItemDiamondsSpentMin),
+  "diamondsEarned": zod.number().int().min(getReferralPortalDashboardResponseRefereesItemDiamondsEarnedMin)
+})),
+  "referrals": zod.array(zod.object({
+  "referralId": zod.string(),
+  "referrerUsername": zod.string(),
+  "referrerFullName": zod.string(),
+  "referredUsername": zod.string(),
+  "referredFullName": zod.string(),
+  "joinedAt": zod.coerce.date(),
+  "purchasedPackages": zod.array(zod.object({
+  "packageId": zod.string(),
+  "packageTitle": zod.string(),
+  "diamonds": zod.number().int().min(getReferralPortalDashboardResponseReferralsItemPurchasedPackagesItemDiamondsMin),
+  "purchasedAt": zod.coerce.date()
+})),
+  "diamondsSpent": zod.number().int().min(getReferralPortalDashboardResponseReferralsItemDiamondsSpentMin),
+  "diamondsEarned": zod.number().int().min(getReferralPortalDashboardResponseReferralsItemDiamondsEarnedMin)
+})),
+  "commissions": zod.array(zod.object({
+  "referralId": zod.string(),
+  "referrerUsername": zod.string(),
+  "referredUsername": zod.string(),
+  "packageTitle": zod.string(),
+  "purchaseDiamonds": zod.number().int().min(getReferralPortalDashboardResponseCommissionsItemPurchaseDiamondsMin),
+  "commissionDiamonds": zod.number().int().min(getReferralPortalDashboardResponseCommissionsItemCommissionDiamondsMin),
+  "createdAt": zod.coerce.date(),
+  "legacy": zod.boolean()
+}))
+})
+
+
+export const GetAdminReferralPortalAccessResponseItem = zod.object({
+  "accountId": zod.string(),
+  "username": zod.string(),
+  "fullName": zod.string(),
+  "email": zod.string(),
+  "requestedRole": zod.enum(['referee', 'admin']),
+  "status": zod.enum(['pending', 'approved', 'revoked']),
+  "requestedAt": zod.coerce.date(),
+  "reviewedAt": zod.coerce.date().nullable()
+})
+export const GetAdminReferralPortalAccessResponse = zod.array(GetAdminReferralPortalAccessResponseItem)
+
+
+export const updateAdminReferralPortalAccessPathAccountIdMax = 100;
+
+
+
+export const UpdateAdminReferralPortalAccessParams = zod.object({
+  "accountId": zod.coerce.string().min(1).max(updateAdminReferralPortalAccessPathAccountIdMax)
+})
+
+export const UpdateAdminReferralPortalAccessBody = zod.object({
+  "action": zod.enum(['approve', 'revoke'])
+})
+
+export const UpdateAdminReferralPortalAccessResponse = zod.object({
+  "accountId": zod.string(),
+  "username": zod.string(),
+  "fullName": zod.string(),
+  "email": zod.string(),
+  "requestedRole": zod.enum(['referee', 'admin']),
+  "status": zod.enum(['pending', 'approved', 'revoked']),
+  "requestedAt": zod.coerce.date(),
+  "reviewedAt": zod.coerce.date().nullable()
+})
+
+
 
 
 

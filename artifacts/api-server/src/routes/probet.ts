@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { randomUUID } from "node:crypto";
 import { and, count, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
-import { accounts, db, referrals, wallets, transactions, purchases, supportMessages, cashiaDeposits, depositCredits, payheroDepositCredits, tipEntries, tipPackages } from "@workspace/db";
+import { accounts, db, referrals, referralCommissions, wallets, transactions, purchases, supportMessages, cashiaDeposits, depositCredits, payheroDepositCredits, tipEntries, tipPackages } from "@workspace/db";
 import { GetDashboardResponse, GetWalletResponse, GetTransactionsResponse, GetTipsResponse, GetReferralSummaryResponse, PurchaseTipsBody, PurchaseTipsResponse, GetSupportMessagesResponse, SendSupportMessageBody, SendSupportMessageResponse } from "@workspace/api-zod";
 import { rateLimit } from "express-rate-limit";
 import { ensureTipCatalogSeed, vipPackageMetadata, vipTipPackageIds } from "../lib/tip-catalog.js";
@@ -12,7 +12,7 @@ import { accountOwner } from "../lib/account-session.js";
 import manualDepositRouter from "./manual-deposits.js";
 import { payheroEnabled } from "../lib/payhero.js";
 import { hasActiveTipAccess, tipAccessExpiresAt, tipPackageDurationDays } from "../lib/tip-access.js";
-import { createReferralCode, REFERRAL_BONUS_CENTS, REFERRAL_BONUS_DIAMONDS } from "../lib/referrals.js";
+import { createReferralCode, getReferralCommissionDiamonds, REFERRAL_BONUS_DIAMONDS } from "../lib/referrals.js";
 
 const router: IRouter = Router();
 router.use("/probet", (_req, res, next) => {
@@ -191,13 +191,21 @@ router.get("/probet/referral", async (req, res): Promise<void> => {
   }
   const [totals] = await db.select({
     invitedCount: count(),
-    convertedCount: sql<number>`count(*) filter (where ${referrals.rewardedAt} is not null)`,
+    legacyConvertedCount: sql<number>`count(*) filter (where ${referrals.rewardedAt} is not null)`,
   }).from(referrals).where(eq(referrals.referrerAccountId, accountId));
+  const [commissionTotals] = await db.select({
+    diamondsEarned: sql<number>`coalesce(sum(${referralCommissions.commissionDiamonds}), 0)`,
+    newConvertedCount: sql<number>`count(distinct ${referrals.id}) filter (where ${referrals.rewardedAt} is null)`,
+  })
+    .from(referralCommissions)
+    .innerJoin(referrals, eq(referralCommissions.referralId, referrals.id))
+    .where(eq(referrals.referrerAccountId, accountId));
+  const legacyConvertedCount = Number(totals?.legacyConvertedCount ?? 0);
   res.json(GetReferralSummaryResponse.parse({
     code: account.referralCode,
     invitedCount: Number(totals?.invitedCount ?? 0),
-    convertedCount: Number(totals?.convertedCount ?? 0),
-    diamondsEarned: Number(totals?.convertedCount ?? 0) * REFERRAL_BONUS_DIAMONDS,
+    convertedCount: legacyConvertedCount + Number(commissionTotals?.newConvertedCount ?? 0),
+    diamondsEarned: legacyConvertedCount * REFERRAL_BONUS_DIAMONDS + Number(commissionTotals?.diamondsEarned ?? 0),
   }));
 });
 router.get("/probet/dashboard", async (req, res): Promise<void> => {
@@ -297,8 +305,9 @@ router.post("/probet/purchases", async (req, res): Promise<void> => {
     } else {
       await tx.insert(purchases).values({ id: randomUUID(), owner, packageId: pack.id, createdAt: now });
     }
+    const purchaseTransactionId = randomUUID();
     await tx.insert(transactions).values({
-      id: randomUUID(),
+      id: purchaseTransactionId,
       owner,
       title: `${pack.title} purchase`,
       type: "purchase",
@@ -310,26 +319,31 @@ router.post("/probet/purchases", async (req, res): Promise<void> => {
         .where(eq(referrals.referredAccountId, accountId))
         .for("update")
         .limit(1);
-      if (referral && !referral.rewardedAt && referral.referrerAccountId !== accountId) {
-        const [claimed] = await tx.update(referrals)
-          .set({ rewardedAt: now })
-          .where(and(eq(referrals.id, referral.id), isNull(referrals.rewardedAt)))
-          .returning({ id: referrals.id });
-        if (claimed) {
-          const referrerOwner = `account:${referral.referrerAccountId}`;
-          await tx.insert(wallets).values({ owner: referrerOwner }).onConflictDoNothing();
-          await tx.update(wallets)
-            .set({ balanceCents: sql`${wallets.balanceCents} + ${REFERRAL_BONUS_CENTS}` })
-            .where(eq(wallets.owner, referrerOwner));
-          await tx.insert(transactions).values({
-            id: randomUUID(),
-            owner: referrerOwner,
-            title: `Referral reward · ${REFERRAL_BONUS_DIAMONDS} Diamonds`,
-            type: "referral",
-            amountCents: REFERRAL_BONUS_CENTS,
-          });
-          referrerRewardDiamonds = REFERRAL_BONUS_DIAMONDS;
-        }
+      const commissionDiamonds = referral ? getReferralCommissionDiamonds(pack.id) : 0;
+      if (referral && referral.referrerAccountId !== accountId && commissionDiamonds > 0) {
+        await tx.insert(referralCommissions).values({
+          id: randomUUID(),
+          referralId: referral.id,
+          purchaseTransactionId,
+          packageId: pack.id,
+          packageTitle: pack.title,
+          purchaseDiamonds: Math.round(pack.priceCents / 100),
+          commissionDiamonds,
+        });
+        const referrerOwner = `account:${referral.referrerAccountId}`;
+        const commissionCents = commissionDiamonds * 100;
+        await tx.insert(wallets).values({ owner: referrerOwner }).onConflictDoNothing();
+        await tx.update(wallets)
+          .set({ balanceCents: sql`${wallets.balanceCents} + ${commissionCents}` })
+          .where(eq(wallets.owner, referrerOwner));
+        await tx.insert(transactions).values({
+          id: randomUUID(),
+          owner: referrerOwner,
+          title: `Referral commission · ${pack.title} · ${commissionDiamonds} Diamonds`,
+          type: "referral",
+          amountCents: commissionCents,
+        });
+        referrerRewardDiamonds = commissionDiamonds;
       }
     }
     const [wallet] = await tx.select().from(wallets).where(eq(wallets.owner, owner));

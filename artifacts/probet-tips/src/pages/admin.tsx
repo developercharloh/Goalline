@@ -25,6 +25,7 @@ import {
 import { Check, CircleCheck, CircleX, Clock3, Search, Shield, Users, Gem, Plus, Trash2, Headset, RefreshCw } from "lucide-react";
 import { AppShell, ErrorCard, PageHeader, Sk } from "@/components/app-shell";
 import AdminSupportInbox from "@/pages/admin-support";
+import AdminReferralAccess from "@/pages/admin-referral-access";
 import { Form } from "@/components/ui/form";
 import { adminErrMsg } from "@/lib/probet";
 import { AdminFixtureConfigurator } from "@/pages/admin-fixture-configurator";
@@ -35,7 +36,7 @@ import {
 } from "@/lib/match-selections";
 import { USER_APP_URL } from "@/lib/portal-host";
 
-type AdminTab = "tips" | "users" | "support";
+type AdminTab = "tips" | "users" | "support" | "referrals";
 
 const decimalInput = z.string()
   .trim()
@@ -536,7 +537,7 @@ function UserManager() {
 export default function AdminPage() {
   const auth = useGetAuthMe();
   const [tab, setTab] = useState<AdminTab>("tips");
-  const heading = useMemo(() => tab === "tips" ? "Tips" : tab === "users" ? "Profiles" : "Support", [tab]);
+  const heading = useMemo(() => tab === "tips" ? "Tips" : tab === "users" ? "Profiles" : tab === "support" ? "Support" : "Referral portal", [tab]);
 
   if (auth.isLoading) return <AppShell adminPortal><Sk className="h-20" /></AppShell>;
   if (auth.error) return <AppShell adminPortal><ErrorCard message={adminErrMsg(auth.error)} onRetry={() => auth.refetch()} /></AppShell>;
@@ -547,14 +548,16 @@ export default function AdminPage() {
 
   return (
     <AppShell title="Admin portal" adminPortal>
-      <PageHeader title="Admin Portal" subtitle="Manage VIP fixtures, user profiles, and support conversations." />
-      <div className="mb-5 flex gap-2 rounded-2xl border border-border bg-background/40 p-1.5" role="tablist" aria-label="Admin sections">
-        <button type="button" role="tab" aria-selected={tab === "tips"} onClick={() => setTab("tips")} className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold ${tab === "tips" ? "btn-blue" : "text-muted-foreground hover:bg-secondary"}`} data-testid="tab-admin-tips"><Gem className="h-4 w-4" />Tip packages</button>
-        <button type="button" role="tab" aria-selected={tab === "users"} onClick={() => setTab("users")} className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold ${tab === "users" ? "btn-blue" : "text-muted-foreground hover:bg-secondary"}`} data-testid="tab-admin-users"><Users className="h-4 w-4" />User profiles</button>
-        <button type="button" role="tab" aria-selected={tab === "support"} onClick={() => setTab("support")} className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold ${tab === "support" ? "btn-blue" : "text-muted-foreground hover:bg-secondary"}`} data-testid="tab-admin-support"><Headset className="h-4 w-4" />Support</button>
+      <PageHeader title="Admin Portal" subtitle="Manage VIP fixtures, user profiles, support, and referral portal access." />
+      <div className="mb-5 flex gap-2 overflow-x-auto rounded-2xl border border-border bg-background/40 p-1.5" role="tablist" aria-label="Admin sections">
+        <button type="button" role="tab" aria-selected={tab === "tips"} onClick={() => setTab("tips")} className={`flex min-w-max flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-bold ${tab === "tips" ? "btn-blue" : "text-muted-foreground hover:bg-secondary"}`} data-testid="tab-admin-tips"><Gem className="h-4 w-4" />Tip packages</button>
+        <button type="button" role="tab" aria-selected={tab === "users"} onClick={() => setTab("users")} className={`flex min-w-max flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-bold ${tab === "users" ? "btn-blue" : "text-muted-foreground hover:bg-secondary"}`} data-testid="tab-admin-users"><Users className="h-4 w-4" />User profiles</button>
+        <button type="button" role="tab" aria-selected={tab === "support"} onClick={() => setTab("support")} className={`flex min-w-max flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-bold ${tab === "support" ? "btn-blue" : "text-muted-foreground hover:bg-secondary"}`} data-testid="tab-admin-support"><Headset className="h-4 w-4" />Support</button>
+        <button type="button" role="tab" aria-selected={tab === "referrals"} onClick={() => setTab("referrals")} className={`flex min-w-max flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-bold ${tab === "referrals" ? "btn-blue" : "text-muted-foreground hover:bg-secondary"}`} data-testid="tab-admin-referrals"><Shield className="h-4 w-4" />Referrals</button>
       </div>
       <h2 className="sr-only">{heading}</h2>
-      {tab === "tips" ? <PackageManager /> : tab === "users" ? <UserManager /> : <AdminSupportInbox />}
+      {tab === "tips" ? <PackageManager /> : tab === "users" ? <UserManager /> : tab === "support" ? <AdminSupportInbox /> : null}
+      <AdminReferralAccess visible={tab === "referrals"} />
       <p className="mt-5 flex items-start gap-2 text-xs text-muted-foreground"><Check className="h-4 w-4 shrink-0 text-win" />Wallet balances and payment records cannot be changed from this portal. Existing access remains available until its expiry.</p>
     </AppShell>
   );

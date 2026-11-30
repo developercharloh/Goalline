@@ -27,5 +27,7 @@ export * from "./manual-deposits";
 export * from "./payhero-deposits";
 export * from "./accounts";
 export * from "./referrals";
+export * from "./referral-portal-access";
+export * from "./referral-commissions";
 export * from "./tip-packages";
 export * from "./support-messages";

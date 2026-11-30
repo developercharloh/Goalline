@@ -28,6 +28,7 @@ function AppShellFrame({
   guestPreview = false,
   account,
   adminPortal = false,
+  referralPortal = false,
 }: {
   children: ReactNode;
   title?: string;
@@ -36,6 +37,7 @@ function AppShellFrame({
   guestPreview?: boolean;
   account?: { username: string; fullName: string; role: "user" | "admin" } | null;
   adminPortal?: boolean;
+  referralPortal?: boolean;
 }) {
   const isActive = useActive();
   const [, setLocation] = useLocation();
@@ -60,14 +62,15 @@ function AppShellFrame({
   return (
     <div className="min-h-[100dvh] md:flex">
       <aside className="hidden md:flex w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar/80 backdrop-blur sticky top-0 h-[100dvh] p-5">
-        <Link href={adminPortal ? "/" : "/dashboard"} className="flex items-center gap-2 mb-8" data-testid="link-logo">
+        <Link href={adminPortal || referralPortal ? "/" : "/dashboard"} className="flex items-center gap-2 mb-8" data-testid="link-logo">
           <Logo className="h-11 w-11" />
           <Wordmark size="sm" />
         </Link>
         <nav className="flex flex-col gap-1">
-          {adminPortal ? (
+          {adminPortal || referralPortal ? (
             <Link href="/" className="btn-blue flex items-center gap-3 rounded-xl px-3 py-2.5 font-semibold" data-testid="link-nav-admin">
-              <Shield className="h-[18px] w-[18px]" />Admin portal
+              {adminPortal ? <Shield className="h-[18px] w-[18px]" /> : <Gem className="h-[18px] w-[18px]" />}
+              {adminPortal ? "Admin portal" : "Referral portal"}
             </Link>
           ) : NAV.map((n) => {
             const a = isActive(n.href);
@@ -88,10 +91,10 @@ function AppShellFrame({
               <div className="font-bold truncate">{name}</div>
               {account && <div className="text-xs text-muted-foreground">@{account.username}</div>}
               <div className="mt-3 grid gap-2">
-                {!adminPortal && <Link href="/profile" className="flex items-center gap-2 rounded-lg px-2 py-2 text-xs font-semibold text-muted-foreground hover:bg-sidebar-accent hover:text-foreground" data-testid="link-profile">
+                {!adminPortal && !referralPortal && <Link href="/profile" className="flex items-center gap-2 rounded-lg px-2 py-2 text-xs font-semibold text-muted-foreground hover:bg-sidebar-accent hover:text-foreground" data-testid="link-profile">
                   <UserRound className="h-4 w-4" />My profile
                 </Link>}
-                {account?.role === "admin" && !adminPortal && <a href={ADMIN_PORTAL_URL} className="flex items-center gap-2 rounded-lg px-2 py-2 text-xs font-semibold text-gold hover:bg-sidebar-accent" data-testid="link-admin">
+                {account?.role === "admin" && !adminPortal && !referralPortal && <a href={ADMIN_PORTAL_URL} className="flex items-center gap-2 rounded-lg px-2 py-2 text-xs font-semibold text-gold hover:bg-sidebar-accent" data-testid="link-admin">
                   <Shield className="h-4 w-4" />Admin portal
                 </a>}
                 <button type="button" onClick={handleSignOut} disabled={signOut.isPending} className="flex items-center gap-2 rounded-lg px-2 py-2 text-left text-xs font-semibold text-muted-foreground hover:bg-sidebar-accent hover:text-foreground disabled:opacity-50" data-testid="button-signout">
@@ -111,7 +114,7 @@ function AppShellFrame({
 
       <div className="flex-1 min-w-0 pb-10">
         <header className="md:hidden sticky top-0 z-40 flex items-center justify-between px-4 py-3 bg-background/95 backdrop-blur border-b border-border/50">
-          <Link href={adminPortal ? "/" : "/dashboard"} className="flex items-center gap-2"><Logo className="h-8 w-8" /><Wordmark size="sm" /></Link>
+          <Link href={adminPortal || referralPortal ? "/" : "/dashboard"} className="flex items-center gap-2"><Logo className="h-8 w-8" /><Wordmark size="sm" /></Link>
           {!authenticated ? (
             <div className="flex items-center gap-1">
               <button type="button" onClick={handleRefreshApp} aria-label="Refresh app" title="Refresh app" className="rounded-lg p-2 text-muted-foreground hover:bg-secondary" data-testid="button-refresh-app-mobile"><RefreshCw className="h-5 w-5" /></button>
@@ -120,12 +123,12 @@ function AppShellFrame({
           ) : (
             <div className="flex items-center gap-2">
               <button type="button" onClick={handleRefreshApp} aria-label="Refresh app" title="Refresh app" className="rounded-lg p-2 text-muted-foreground hover:bg-secondary" data-testid="button-refresh-app-mobile"><RefreshCw className="h-5 w-5" /></button>
-              {!adminPortal && <Link href="/profile" aria-label="My profile" className="rounded-lg p-2 text-primary hover:bg-secondary" data-testid="link-header-profile"><UserRound className="h-5 w-5" /></Link>}
+              {!adminPortal && !referralPortal && <Link href="/profile" aria-label="My profile" className="rounded-lg p-2 text-primary hover:bg-secondary" data-testid="link-header-profile"><UserRound className="h-5 w-5" /></Link>}
               <button type="button" onClick={handleSignOut} disabled={signOut.isPending} aria-label="Sign out" className="rounded-lg p-2 text-muted-foreground hover:bg-secondary disabled:opacity-50" data-testid="button-header-signout"><LogOut className="h-5 w-5" /></button>
             </div>
           )}
         </header>
-        {!adminPortal && <nav aria-label="Primary navigation" data-testid="nav-mobile-primary"
+        {!adminPortal && !referralPortal && <nav aria-label="Primary navigation" data-testid="nav-mobile-primary"
           className="md:hidden sticky top-14 z-30 flex items-center gap-1 border-b border-border bg-sidebar/95 px-2 py-1.5 backdrop-blur">
           {MOBILE_NAV.map((n) => {
             const a = isActive(n.href);
@@ -141,14 +144,14 @@ function AppShellFrame({
         {title && <h1 className="sr-only">{title}</h1>}
         <main className="mx-auto max-w-5xl px-4 md:px-8 pt-5 md:pt-10">{children}</main>
       </div>
-      {!adminPortal && authenticated && <SupportWidget />}
+      {!adminPortal && !referralPortal && authenticated && <SupportWidget />}
     </div>
   );
 }
 
-export function AppShell({ children, title, adminPortal = false }: { children: ReactNode; title?: string; adminPortal?: boolean }) {
+export function AppShell({ children, title, adminPortal = false, referralPortal = false }: { children: ReactNode; title?: string; adminPortal?: boolean; referralPortal?: boolean }) {
   const { data } = useGetAuthMe();
-  return <AppShellFrame title={title} account={data?.account} adminPortal={adminPortal}>{children}</AppShellFrame>;
+  return <AppShellFrame title={title} account={data?.account} adminPortal={adminPortal} referralPortal={referralPortal}>{children}</AppShellFrame>;
 }
 
 export function PageHeader({ title, subtitle, back }: { title: string; subtitle?: string; back?: string }) {

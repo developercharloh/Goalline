@@ -1,9 +1,15 @@
 export const ADMIN_PORTAL_HOST = "admin-probet-tips.vercel.app";
 export const ADMIN_PORTAL_URL = `https://${ADMIN_PORTAL_HOST}`;
+export const REFERRAL_PORTAL_HOST = "referrals-probet-tips.vercel.app";
+export const REFERRAL_PORTAL_URL = `https://${REFERRAL_PORTAL_HOST}`;
 export const USER_APP_URL = "https://probet-tips.site";
 
 export function isAdminPortalHost(): boolean {
   return window.location.hostname === ADMIN_PORTAL_HOST;
+}
+
+export function isReferralPortalHost(): boolean {
+  return window.location.hostname === REFERRAL_PORTAL_HOST;
 }
 
 export function shouldRedirectAdminPathToPortal(): boolean {

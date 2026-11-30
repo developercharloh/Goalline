@@ -311,6 +311,72 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ReferralSummary" }
+  /portal/access-request:
+    get:
+      operationId: getReferralPortalAccess
+      tags: [auth]
+      responses:
+        "200":
+          description: Current account's access request for the referee portal
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReferralPortalAccess" }
+    post:
+      operationId: requestReferralPortalAccess
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReferralPortalAccessInput" }
+      responses:
+        "200":
+          description: Access request submitted or already approved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReferralPortalAccess" }
+  /portal/referral-dashboard:
+    get:
+      operationId: getReferralPortalDashboard
+      tags: [auth]
+      responses:
+        "200":
+          description: Referral activity visible to the approved portal account
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReferralPortalDashboard" }
+  /admin/referral-portal/access:
+    get:
+      operationId: getAdminReferralPortalAccess
+      tags: [admin]
+      responses:
+        "200":
+          description: Referral portal access requests and active users
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AdminReferralPortalAccess" }
+  /admin/referral-portal/access/{accountId}:
+    patch:
+      operationId: updateAdminReferralPortalAccess
+      tags: [admin]
+      parameters:
+        - in: path
+          name: accountId
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReferralPortalAccessActionInput" }
+      responses:
+        "200":
+          description: Referral portal access updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminReferralPortalAccess" }
   /probet/purchases:
     post:
       operationId: purchaseTips
@@ -657,6 +723,106 @@ components:
         invitedCount: { type: integer, minimum: 0 }
         convertedCount: { type: integer, minimum: 0 }
         diamondsEarned: { type: integer, minimum: 0 }
+    ReferralPortalAccess:
+      type: object
+      required: [status, requestedRole, requestedAt, reviewedAt]
+      properties:
+        status: { type: string, enum: [not_requested, pending, approved, revoked] }
+        requestedRole: { type: string, enum: [none, referee, admin] }
+        requestedAt: { type: [string, "null"], format: date-time }
+        reviewedAt: { type: [string, "null"], format: date-time }
+    ReferralPortalAccessInput:
+      type: object
+      required: [requestedRole]
+      properties:
+        requestedRole: { type: string, enum: [referee, admin] }
+    ReferralPortalAccessActionInput:
+      type: object
+      required: [action]
+      properties:
+        action: { type: string, enum: [approve, revoke] }
+    AdminReferralPortalAccess:
+      type: object
+      required: [accountId, username, fullName, email, requestedRole, status, requestedAt, reviewedAt]
+      properties:
+        accountId: { type: string }
+        username: { type: string }
+        fullName: { type: string }
+        email: { type: string }
+        requestedRole: { type: string, enum: [referee, admin] }
+        status: { type: string, enum: [pending, approved, revoked] }
+        requestedAt: { type: string, format: date-time }
+        reviewedAt: { type: [string, "null"], format: date-time }
+    ReferralPortalCurrentPurchase:
+      type: object
+      required: [packageId, packageTitle, diamonds, purchasedAt]
+      properties:
+        packageId: { type: string }
+        packageTitle: { type: string }
+        diamonds: { type: integer, minimum: 0 }
+        purchasedAt: { type: string, format: date-time }
+    ReferralPortalReferral:
+      type: object
+      required: [referralId, referrerUsername, referrerFullName, referredUsername, referredFullName, joinedAt, purchasedPackages, diamondsSpent, diamondsEarned]
+      properties:
+        referralId: { type: string }
+        referrerUsername: { type: string }
+        referrerFullName: { type: string }
+        referredUsername: { type: string }
+        referredFullName: { type: string }
+        joinedAt: { type: string, format: date-time }
+        purchasedPackages:
+          type: array
+          items: { $ref: "#/components/schemas/ReferralPortalCurrentPurchase" }
+        diamondsSpent: { type: integer, minimum: 0 }
+        diamondsEarned: { type: integer, minimum: 0 }
+    ReferralPortalCommission:
+      type: object
+      required: [referralId, referrerUsername, referredUsername, packageTitle, purchaseDiamonds, commissionDiamonds, createdAt, legacy]
+      properties:
+        referralId: { type: string }
+        referrerUsername: { type: string }
+        referredUsername: { type: string }
+        packageTitle: { type: string }
+        purchaseDiamonds: { type: integer, minimum: 0 }
+        commissionDiamonds: { type: integer, minimum: 0 }
+        createdAt: { type: string, format: date-time }
+        legacy: { type: boolean }
+    ReferralPortalReferee:
+      type: object
+      required: [accountId, username, fullName, requestedRole, invitedCount, purchasedCount, diamondsSpent, diamondsEarned]
+      properties:
+        accountId: { type: string }
+        username: { type: string }
+        fullName: { type: string }
+        requestedRole: { type: string, enum: [referee, admin] }
+        invitedCount: { type: integer, minimum: 0 }
+        purchasedCount: { type: integer, minimum: 0 }
+        diamondsSpent: { type: integer, minimum: 0 }
+        diamondsEarned: { type: integer, minimum: 0 }
+    ReferralPortalDashboard:
+      type: object
+      required: [viewerRole, referralCode, totals, referees, referrals, commissions]
+      properties:
+        viewerRole: { type: string, enum: [referee, admin] }
+        referralCode: { type: string, minLength: 16, maxLength: 16 }
+        totals:
+          type: object
+          required: [invitedCount, purchasedCount, diamondsSpent, diamondsEarned]
+          properties:
+            invitedCount: { type: integer, minimum: 0 }
+            purchasedCount: { type: integer, minimum: 0 }
+            diamondsSpent: { type: integer, minimum: 0 }
+            diamondsEarned: { type: integer, minimum: 0 }
+        referees:
+          type: array
+          items: { $ref: "#/components/schemas/ReferralPortalReferee" }
+        referrals:
+          type: array
+          items: { $ref: "#/components/schemas/ReferralPortalReferral" }
+        commissions:
+          type: array
+          items: { $ref: "#/components/schemas/ReferralPortalCommission" }
     Wallet:
       type: object
       required: [balance, currency, isDemo, paymentsEnabled, provider]

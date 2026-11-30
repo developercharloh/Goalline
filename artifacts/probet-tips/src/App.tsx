@@ -14,11 +14,12 @@ import { WalletPage, TipsPage, PurchasePage, SuccessPage } from "@/pages/pages";
 import { SignInPage as CredentialSignInPage, SignUpPage as CredentialSignUpPage } from "@/pages/auth";
 import AccountPage from "@/pages/account";
 import AdminPage from "@/pages/admin";
+import ReferralPortalPage from "@/pages/referral-portal";
 import DepositReviewsPage from "@/pages/deposit-reviews";
 import { AppShell, ErrorCard, Sk } from "@/components/app-shell";
 import { Logo } from "@/components/brand";
 import { AppBootstrapScreen } from "@/components/app-bootstrap-screen";
-import { ADMIN_PORTAL_URL, isAdminPortalHost, shouldRedirectAdminPathToPortal } from "@/lib/portal-host";
+import { ADMIN_PORTAL_URL, isAdminPortalHost, isReferralPortalHost, shouldRedirectAdminPathToPortal } from "@/lib/portal-host";
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
 const APP_BOOTSTRAP_DURATION_MS = 10_000;
@@ -190,6 +191,7 @@ function AppRoutes({ legacyAvailable }: { legacyAvailable: boolean }) {
   const path = location.split("?")[0];
   const adminPath = path === "/admin" || path.startsWith("/admin/");
   const adminPortalHost = isAdminPortalHost();
+  const referralPortalHost = isReferralPortalHost();
   const redirectToAdminPortal = adminPath && shouldRedirectAdminPathToPortal();
   const isPublicAuthRoute = ["/sign-in", "/sign-up", "/legacy-sign-in"]
     .some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
@@ -202,12 +204,12 @@ function AppRoutes({ legacyAvailable }: { legacyAvailable: boolean }) {
     return <div className="grid min-h-[60vh] place-items-center text-sm text-muted-foreground">Opening the Admin portal…</div>;
   }
   if (adminPortalHost && adminPath) return <Redirect to="/" />;
-  if (adminPortalHost && path !== "/" && !isPublicAuthRoute) return <Redirect to="/" />;
+  if ((adminPortalHost || referralPortalHost) && path !== "/" && !isPublicAuthRoute) return <Redirect to="/" />;
 
   if (auth.isLoading) return <div className="grid min-h-[60vh] place-items-center text-sm text-muted-foreground">Checking your account…</div>;
   if (auth.error) {
     return (
-      <AppShell title="Account access" adminPortal={adminPortalHost}>
+      <AppShell title="Account access" adminPortal={adminPortalHost} referralPortal={referralPortalHost}>
         <ErrorCard message="Could not verify your sign-in. Please try again." onRetry={() => void auth.refetch()} />
       </AppShell>
     );
@@ -222,7 +224,7 @@ function AppRoutes({ legacyAvailable }: { legacyAvailable: boolean }) {
 
   return (
     <Switch>
-      <Route path="/" component={adminPortalHost ? AdminPage : HomeRoute} />
+      <Route path="/" component={adminPortalHost ? AdminPage : referralPortalHost ? ReferralPortalPage : HomeRoute} />
       <Route path="/sign-in/*?" component={CredentialSignInPage} />
       <Route path="/sign-up/*?" component={CredentialSignUpPage} />
       <Route path="/legacy-sign-in/*?" component={legacyAvailable ? LegacySignInPage : AccountUnavailablePage} />
