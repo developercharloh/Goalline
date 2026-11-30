@@ -18,4 +18,5 @@ export interface AdminReferralPortalAccess {
   requestedAt: Date;
   /** @nullable */
   reviewedAt: Date | null;
+  hasPortalPassword: boolean;
 }

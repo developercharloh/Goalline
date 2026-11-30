@@ -1,12 +1,15 @@
-import { useMemo, useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetAdminReferralPortalAccessQueryKey,
   useGetAdminReferralPortalAccess,
+  useRegisterReferralAffiliate,
+  useResetReferralAffiliatePassword,
   useUpdateAdminReferralPortalAccess,
   type AdminReferralPortalAccess,
+  type ReferralAffiliateCredential,
 } from "@workspace/api-client-react";
-import { Check, Clock3, ExternalLink, UserRoundCheck, X } from "lucide-react";
+import { Check, Copy, ExternalLink, KeyRound, UserRoundCheck, X } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -19,53 +22,95 @@ import { adminErrMsg } from "@/lib/probet";
 import { REFERRAL_PORTAL_URL } from "@/lib/portal-host";
 
 function formatDate(value: string | null): string {
-  if (!value) return "Not reviewed";
+  if (!value) return "Not available";
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
-}
-
-function roleLabel(role: "admin" | "referee"): string {
-  return role === "admin" ? "Referral portal admin" : "Referee";
 }
 
 export default function AdminReferralAccess({ visible }: { visible: boolean }) {
   const queryClient = useQueryClient();
+  const [email, setEmail] = useState("");
+  const [credential, setCredential] = useState<ReferralAffiliateCredential | null>(null);
+  const [credentialOpen, setCredentialOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+
   const accessQuery = useGetAdminReferralPortalAccess({
     query: { refetchInterval: 30_000, refetchOnWindowFocus: true },
   });
-  const updateAccess = useUpdateAdminReferralPortalAccess({
+  const refreshAccess = () => {
+    void queryClient.invalidateQueries({ queryKey: getGetAdminReferralPortalAccessQueryKey() });
+  };
+  const registerAffiliate = useRegisterReferralAffiliate({
     mutation: {
-      onSuccess: () => {
-        void queryClient.invalidateQueries({ queryKey: getGetAdminReferralPortalAccessQueryKey() });
+      onSuccess: (result) => {
+        setEmail("");
+        setCredential(result);
+        setCredentialOpen(true);
+        setCopied(false);
+        refreshAccess();
       },
     },
   });
-  const pending = (accessQuery.data ?? []).filter((item) => item.status === "pending");
-  const pendingKey = useMemo(
-    () => pending.map((item) => item.accountId).sort().join("|"),
-    [pending],
-  );
-  const [dismissedKey, setDismissedKey] = useState("");
-  const [manualOpen, setManualOpen] = useState(false);
-  const dialogOpen = manualOpen || Boolean(pendingKey && pendingKey !== dismissedKey);
-
-  function setDialogOpen(open: boolean) {
-    setManualOpen(open);
-    if (!open) setDismissedKey(pendingKey);
-  }
-
-  function decide(
-    item: AdminReferralPortalAccess,
-    action: "approve" | "revoke",
-    approvedRole?: "referee" | "admin",
-  ) {
-    updateAccess.mutate({
-      accountId: item.accountId,
-      data: { action, ...(approvedRole ? { approvedRole } : {}) },
-    });
-  }
+  const resetPassword = useResetReferralAffiliatePassword({
+    mutation: {
+      onSuccess: (result) => {
+        setCredential(result);
+        setCredentialOpen(true);
+        setCopied(false);
+        refreshAccess();
+      },
+    },
+  });
+  const updateAccess = useUpdateAdminReferralPortalAccess({
+    mutation: {
+      onSuccess: refreshAccess,
+    },
+  });
 
   const approved = (accessQuery.data ?? []).filter((item) => item.status === "approved");
   const revoked = (accessQuery.data ?? []).filter((item) => item.status === "revoked");
+
+  function submitRegistration(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail) return;
+    registerAffiliate.mutate({ data: { email: normalizedEmail } });
+  }
+
+  function revoke(item: AdminReferralPortalAccess) {
+    if (!window.confirm(`Revoke affiliate portal access for ${item.email}? Their affiliate password will stop working.`)) return;
+    updateAccess.mutate({
+      accountId: item.accountId,
+      data: { action: "revoke" },
+    });
+  }
+
+  function generatePassword(item: AdminReferralPortalAccess) {
+    if (!window.confirm(`Generate a new affiliate password for ${item.email}? Their current password will stop working.`)) return;
+    resetPassword.mutate({ accountId: item.accountId });
+  }
+
+  async function copyPassword() {
+    if (!credential) return;
+    try {
+      await navigator.clipboard.writeText(credential.generatedPassword);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  function closeCredentialDialog(open: boolean) {
+    setCredentialOpen(open);
+    if (!open) {
+      setCredential(null);
+      setCopied(false);
+      registerAffiliate.reset();
+      resetPassword.reset();
+    }
+  }
+
+  const mutationError = registerAffiliate.error ?? resetPassword.error ?? updateAccess.error;
 
   return (
     <>
@@ -73,83 +118,89 @@ export default function AdminReferralAccess({ visible }: { visible: boolean }) {
         <div className="glass rounded-3xl p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Separate staff portal</p>
-              <h2 id="referral-access-heading" className="mt-1 font-display text-xl font-extrabold">Referral portal access</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Approve first-time sign-ins once, then revoke access when needed.</p>
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Main-admin controlled</p>
+              <h2 id="referral-access-heading" className="mt-1 font-display text-xl font-extrabold">Affiliate registration</h2>
+              <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+                Register an existing ProBet user by email. Only registered affiliates can sign in to the separate portal.
+              </p>
             </div>
             <a href={REFERRAL_PORTAL_URL} target="_blank" rel="noreferrer" data-testid="link-open-referral-portal" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-3 py-2 text-sm font-bold hover:bg-secondary">
-              Open portal <ExternalLink className="h-4 w-4" aria-hidden="true" />
+              Open affiliate portal <ExternalLink className="h-4 w-4" aria-hidden="true" />
             </a>
           </div>
-          <div className="mt-5 grid gap-3 sm:grid-cols-3">
-            <div className="rounded-2xl border border-gold/20 bg-gold/5 p-4">
-              <p className="text-xs text-muted-foreground">Waiting for approval</p>
-              <p className="mt-1 font-display text-2xl font-extrabold text-gold">{pending.length}</p>
-            </div>
+
+          <form onSubmit={submitRegistration} className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto]" data-testid="form-register-affiliate">
+            <label className="grid gap-1.5 text-sm font-semibold">
+              Existing user email
+              <input
+                type="email"
+                autoComplete="email"
+                required
+                maxLength={254}
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="name@example.com"
+                data-testid="input-affiliate-email"
+                className="min-h-11 rounded-xl border border-border bg-background/70 px-3 py-2.5 outline-none focus:border-primary"
+              />
+            </label>
+            <button type="submit" disabled={registerAffiliate.isPending} data-testid="button-register-affiliate" className="btn-blue inline-flex min-h-11 items-center justify-center gap-2 self-end rounded-xl px-5 py-2.5 text-sm font-bold disabled:opacity-60">
+              <UserRoundCheck className="h-4 w-4" aria-hidden="true" />
+              {registerAffiliate.isPending ? "Registering…" : "Register affiliate"}
+            </button>
+          </form>
+          <p className="mt-2 text-xs text-muted-foreground">
+            The email must already belong to a ProBet user. A separate affiliate password is generated; only its secure hash is saved.
+          </p>
+
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
             <div className="rounded-2xl border border-win/20 bg-win/5 p-4">
-              <p className="text-xs text-muted-foreground">Approved</p>
+              <p className="text-xs text-muted-foreground">Registered affiliates</p>
               <p className="mt-1 font-display text-2xl font-extrabold text-win">{approved.length}</p>
             </div>
             <div className="rounded-2xl border border-border bg-background/30 p-4">
-              <p className="text-xs text-muted-foreground">Revoked</p>
+              <p className="text-xs text-muted-foreground">Revoked access</p>
               <p className="mt-1 font-display text-2xl font-extrabold">{revoked.length}</p>
             </div>
           </div>
-          {pending.length > 0 && (
-            <button type="button" onClick={() => setDialogOpen(true)} data-testid="button-review-portal-requests" className="btn-blue mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold">
-              <Clock3 className="h-4 w-4" aria-hidden="true" />Review pending requests
-            </button>
-          )}
         </div>
 
         {accessQuery.isLoading ? <Sk className="h-48" />
           : accessQuery.error ? <ErrorCard message={adminErrMsg(accessQuery.error)} onRetry={() => void accessQuery.refetch()} />
             : (
               <>
-                <AccessGroup title="Pending requests" empty="There are no access requests awaiting approval." items={pending} action="approve" onDecision={decide} busy={updateAccess.isPending} />
-                <AccessGroup title="Approved access" empty="No one has been approved for the referral portal yet." items={approved} action="revoke" onDecision={decide} busy={updateAccess.isPending} />
-                {revoked.length > 0 && <AccessGroup title="Revoked access" empty="" items={revoked} busy={updateAccess.isPending} />}
+                <AccessGroup title="Registered affiliates" empty="No affiliates are registered yet." items={approved} onRevoke={revoke} onGeneratePassword={generatePassword} busy={updateAccess.isPending || resetPassword.isPending} />
+                {revoked.length > 0 && <AccessGroup title="Revoked access" empty="" items={revoked} busy={updateAccess.isPending || resetPassword.isPending} />}
               </>
             )}
-        {updateAccess.error && <p className="rounded-xl border border-loss/30 bg-loss/10 p-3 text-sm text-loss" role="alert">{adminErrMsg(updateAccess.error)}</p>}
+        {mutationError && <p className="rounded-xl border border-loss/30 bg-loss/10 p-3 text-sm text-loss" role="alert">{adminErrMsg(mutationError)}</p>}
       </section>
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl">
+      <Dialog open={credentialOpen} onOpenChange={closeCredentialDialog}>
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Referral portal approval request</DialogTitle>
+            <DialogTitle>Affiliate sign-in details</DialogTitle>
             <DialogDescription>
-              A successful first sign-in creates this request. Approval grants ongoing access; choose referee or portal admin.
+              Copy this generated password and share it with the affiliate. It is shown only now; if it is lost, generate a replacement.
             </DialogDescription>
           </DialogHeader>
-          {pending.length === 0 ? (
-            <div className="rounded-xl border border-border bg-background/40 p-4 text-sm text-muted-foreground">There are no pending requests.</div>
-          ) : (
-            <div className="grid gap-3">
-              {pending.map((item) => (
-                <article key={item.accountId} className="rounded-2xl border border-border bg-background/30 p-4" data-testid={`card-pending-portal-request-${item.accountId}`}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <h3 className="truncate font-bold">{item.fullName}</h3>
-                      <p className="text-sm text-muted-foreground">@{item.username} · {roleLabel(item.requestedRole)}</p>
-                      <p className="mt-1 break-all text-xs text-muted-foreground">{item.email}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">Requested {formatDate(item.requestedAt)}</p>
-                    </div>
-                    <span className="shrink-0 rounded-full border border-gold/20 bg-gold/10 px-2.5 py-1 text-xs font-bold text-gold">Pending</span>
-                  </div>
-                  <div className="mt-4 flex flex-wrap justify-end gap-2">
-                    <button type="button" onClick={() => decide(item, "approve", "referee")} disabled={updateAccess.isPending} data-testid={`button-approve-referee-portal-request-${item.accountId}`} className="btn-blue inline-flex min-h-10 items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold disabled:opacity-60">
-                      <Check className="h-4 w-4" aria-hidden="true" />Approve as referee
-                    </button>
-                    <button type="button" onClick={() => decide(item, "approve", "admin")} disabled={updateAccess.isPending} data-testid={`button-approve-admin-portal-request-${item.accountId}`} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-primary/30 px-4 py-2 text-sm font-bold text-primary hover:bg-primary/10 disabled:opacity-60">
-                      <UserRoundCheck className="h-4 w-4" aria-hidden="true" />Approve as portal admin
-                    </button>
-                  </div>
-                </article>
-              ))}
+          {credential && (
+            <div className="grid gap-4">
+              <div className="rounded-2xl border border-border bg-background/40 p-4 text-sm">
+                <p><span className="text-muted-foreground">Name:</span> {credential.fullName} (@{credential.username})</p>
+                <p className="mt-1 break-all"><span className="text-muted-foreground">Email:</span> {credential.email}</p>
+              </div>
+              <label className="grid gap-2 text-sm font-semibold">
+                One-time generated password
+                <input readOnly value={credential.generatedPassword} data-testid="input-generated-affiliate-password" className="min-h-12 rounded-xl border border-border bg-background/70 px-3 font-mono text-sm" onFocus={(event) => event.currentTarget.select()} />
+              </label>
+              <button type="button" onClick={() => void copyPassword()} data-testid="button-copy-affiliate-password" className="btn-blue inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold">
+                {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
+                {copied ? "Copied" : "Copy password"}
+              </button>
+              <p className="text-xs text-muted-foreground">The database stores only a one-way password hash, not this readable password.</p>
             </div>
           )}
-          {updateAccess.error && <p className="rounded-xl border border-loss/30 bg-loss/10 p-3 text-sm text-loss" role="alert">{adminErrMsg(updateAccess.error)}</p>}
         </DialogContent>
       </Dialog>
     </>
@@ -160,15 +211,15 @@ function AccessGroup({
   title,
   empty,
   items,
-  action,
-  onDecision,
+  onRevoke,
+  onGeneratePassword,
   busy = false,
 }: {
   title: string;
   empty: string;
   items: AdminReferralPortalAccess[];
-  action?: "approve" | "revoke";
-  onDecision?: (item: AdminReferralPortalAccess, action: "approve" | "revoke", approvedRole?: "referee" | "admin") => void;
+  onRevoke?: (item: AdminReferralPortalAccess) => void;
+  onGeneratePassword?: (item: AdminReferralPortalAccess) => void;
   busy?: boolean;
 }) {
   return (
@@ -183,30 +234,34 @@ function AccessGroup({
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-bold">{item.fullName}</h3>
-                  {item.status === "approved" ? <UserRoundCheck className="h-4 w-4 text-win" aria-label="Approved" /> : item.status === "revoked" ? <X className="h-4 w-4 text-muted-foreground" aria-label="Revoked" /> : <Clock3 className="h-4 w-4 text-gold" aria-label="Pending" />}
+                  {item.status === "approved" ? <UserRoundCheck className="h-4 w-4 text-win" aria-label="Registered" /> : <X className="h-4 w-4 text-muted-foreground" aria-label="Revoked" />}
+                  <span className={`rounded-full border px-2.5 py-1 text-xs font-bold ${item.status === "approved" ? "border-win/20 bg-win/10 text-win" : "border-border text-muted-foreground"}`}>
+                    {item.status === "approved" ? "Active" : "Revoked"}
+                  </span>
                 </div>
-                <p className="text-sm text-muted-foreground">@{item.username} · {roleLabel(item.requestedRole)}</p>
+                <p className="text-sm text-muted-foreground">@{item.username}</p>
                 <p className="mt-1 break-all text-xs text-muted-foreground">{item.email}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Requested {formatDate(item.requestedAt)}{item.reviewedAt ? ` · Reviewed ${formatDate(item.reviewedAt)}` : ""}
+                  Registered {formatDate(item.reviewedAt ?? item.requestedAt)}
+                  {item.status === "approved" && !item.hasPortalPassword ? " · Password needs issuing" : ""}
                 </p>
               </div>
-              {action === "approve" && onDecision ? (
+              {item.status === "approved" ? (
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => onDecision(item, "approve", "referee")} disabled={busy} data-testid={`button-approve-referee-portal-access-${item.accountId}`} className="btn-blue inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-bold disabled:opacity-60">
-                    <Check className="h-4 w-4" aria-hidden="true" />Approve referee
-                  </button>
-                  <button type="button" onClick={() => onDecision(item, "approve", "admin")} disabled={busy} data-testid={`button-approve-admin-portal-access-${item.accountId}`} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-primary/30 px-4 py-2 text-sm font-bold text-primary hover:bg-primary/10 disabled:opacity-60">
-                    <UserRoundCheck className="h-4 w-4" aria-hidden="true" />Approve portal admin
-                  </button>
+                  {onGeneratePassword && (
+                    <button type="button" onClick={() => onGeneratePassword(item)} disabled={busy} data-testid={`button-reset-affiliate-password-${item.accountId}`} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-primary/30 px-3 py-2 text-sm font-bold text-primary hover:bg-primary/10 disabled:opacity-60">
+                      <KeyRound className="h-4 w-4" aria-hidden="true" />Generate password
+                    </button>
+                  )}
+                  {onRevoke && (
+                    <button type="button" onClick={() => onRevoke(item)} disabled={busy} data-testid={`button-revoke-portal-access-${item.accountId}`} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-loss/30 px-3 py-2 text-sm font-bold text-loss hover:bg-loss/10 disabled:opacity-60">
+                      <X className="h-4 w-4" aria-hidden="true" />Revoke access
+                    </button>
+                  )}
                 </div>
-              ) : action && onDecision ? (
-                <button type="button" onClick={() => onDecision(item, action)} disabled={busy} data-testid={`button-${action}-portal-access-${item.accountId}`} className={`inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-bold disabled:opacity-60 ${action === "approve" ? "btn-blue" : "border border-loss/30 text-loss hover:bg-loss/10"}`}>
-                  <X className="h-4 w-4" />
-                  Revoke access
-                </button>
-              ) : null}
-              {!action && <span className="rounded-full border border-border px-3 py-1 text-xs font-semibold text-muted-foreground">Revoked</span>}
+              ) : (
+                <span className="rounded-full border border-border px-3 py-1 text-xs font-semibold text-muted-foreground">No portal access</span>
+              )}
             </article>
           ))}
         </div>

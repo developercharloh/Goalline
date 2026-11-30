@@ -311,30 +311,21 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ReferralSummary" }
-  /portal/access-request:
-    get:
-      operationId: getReferralPortalAccess
-      tags: [auth]
-      responses:
-        "200":
-          description: Current account's access request for the referee portal
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ReferralPortalAccess" }
+  /portal/signin:
     post:
-      operationId: requestReferralPortalAccess
+      operationId: signInAffiliatePortal
       tags: [auth]
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/ReferralPortalAccessInput" }
+            schema: { $ref: "#/components/schemas/AffiliatePortalSignInInput" }
       responses:
         "200":
-          description: Access request submitted or already approved
+          description: Approved affiliate signed in
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/ReferralPortalAccess" }
+              schema: { $ref: "#/components/schemas/AuthSession" }
   /portal/referral-dashboard:
     get:
       operationId: getReferralPortalDashboard
@@ -357,6 +348,36 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/AdminReferralPortalAccess" }
+  /admin/referral-portal/affiliates:
+    post:
+      operationId: registerReferralAffiliate
+      tags: [admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReferralAffiliateRegistrationInput" }
+      responses:
+        "200":
+          description: Affiliate registered with a one-time generated password
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReferralAffiliateCredential" }
+  /admin/referral-portal/affiliates/{accountId}/password:
+    post:
+      operationId: resetReferralAffiliatePassword
+      tags: [admin]
+      parameters:
+        - in: path
+          name: accountId
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 100 }
+      responses:
+        "200":
+          description: Affiliate password replaced and shown once
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReferralAffiliateCredential" }
   /admin/referral-portal/access/{accountId}:
     patch:
       operationId: updateAdminReferralPortalAccess
@@ -610,6 +631,26 @@ components:
       properties:
         identifier: { type: string, minLength: 1, maxLength: 254 }
         password: { type: string, minLength: 1, maxLength: 128 }
+    AffiliatePortalSignInInput:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 1, maxLength: 128 }
+    ReferralAffiliateRegistrationInput:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+    ReferralAffiliateCredential:
+      type: object
+      required: [accountId, username, fullName, email, generatedPassword]
+      properties:
+        accountId: { type: string }
+        username: { type: string }
+        fullName: { type: string }
+        email: { type: string, format: email }
+        generatedPassword: { type: string, minLength: 16, maxLength: 64 }
     ProfileInput:
       type: object
       required: [username, fullName, phone, country]
@@ -723,28 +764,15 @@ components:
         invitedCount: { type: integer, minimum: 0 }
         convertedCount: { type: integer, minimum: 0 }
         diamondsEarned: { type: integer, minimum: 0 }
-    ReferralPortalAccess:
-      type: object
-      required: [status, requestedRole, requestedAt, reviewedAt]
-      properties:
-        status: { type: string, enum: [not_requested, pending, approved, revoked] }
-        requestedRole: { type: string, enum: [none, referee, admin] }
-        requestedAt: { type: [string, "null"], format: date-time }
-        reviewedAt: { type: [string, "null"], format: date-time }
-    ReferralPortalAccessInput:
-      type: object
-      required: [requestedRole]
-      properties:
-        requestedRole: { type: string, enum: [referee] }
     ReferralPortalAccessActionInput:
       type: object
       required: [action]
       properties:
-        action: { type: string, enum: [approve, revoke] }
+        action: { type: string, enum: [revoke] }
         approvedRole: { type: string, enum: [referee, admin] }
     AdminReferralPortalAccess:
       type: object
-      required: [accountId, username, fullName, email, requestedRole, status, requestedAt, reviewedAt]
+      required: [accountId, username, fullName, email, requestedRole, status, requestedAt, reviewedAt, hasPortalPassword]
       properties:
         accountId: { type: string }
         username: { type: string }
@@ -754,17 +782,20 @@ components:
         status: { type: string, enum: [pending, approved, revoked] }
         requestedAt: { type: string, format: date-time }
         reviewedAt: { type: [string, "null"], format: date-time }
+        hasPortalPassword: { type: boolean }
     ReferralPortalCurrentPurchase:
       type: object
-      required: [packageId, packageTitle, diamonds, purchasedAt]
+      required: [packageId, packageTitle, diamonds, purchasedAt, status, expiresAt]
       properties:
         packageId: { type: string }
         packageTitle: { type: string }
         diamonds: { type: integer, minimum: 0 }
         purchasedAt: { type: string, format: date-time }
+        status: { type: string, enum: [active, inactive] }
+        expiresAt: { type: string, format: date-time }
     ReferralPortalReferral:
       type: object
-      required: [referralId, referrerUsername, referrerFullName, referredUsername, referredFullName, joinedAt, purchasedPackages, diamondsSpent, diamondsEarned]
+      required: [referralId, referrerUsername, referrerFullName, referredUsername, referredFullName, joinedAt, packageStatus, purchasedPackages, diamondsSpent, diamondsEarned]
       properties:
         referralId: { type: string }
         referrerUsername: { type: string }
@@ -772,6 +803,7 @@ components:
         referredUsername: { type: string }
         referredFullName: { type: string }
         joinedAt: { type: string, format: date-time }
+        packageStatus: { type: string, enum: [active, inactive] }
         purchasedPackages:
           type: array
           items: { $ref: "#/components/schemas/ReferralPortalCurrentPurchase" }

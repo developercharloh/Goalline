@@ -10,6 +10,5 @@ export type ReferralPortalAccessActionInputAction = typeof ReferralPortalAccessA
 
 
 export const ReferralPortalAccessActionInputAction = {
-  approve: 'approve',
   revoke: 'revoke',
 } as const;

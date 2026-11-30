@@ -97,6 +97,33 @@ export interface SignInInput {
   password: string;
 }
 
+export interface AffiliatePortalSignInInput {
+  /** @maxLength 254 */
+  email: string;
+  /**
+     * @minLength 1
+     * @maxLength 128
+     */
+  password: string;
+}
+
+export interface ReferralAffiliateRegistrationInput {
+  /** @maxLength 254 */
+  email: string;
+}
+
+export interface ReferralAffiliateCredential {
+  accountId: string;
+  username: string;
+  fullName: string;
+  email: string;
+  /**
+     * @minLength 16
+     * @maxLength 64
+     */
+  generatedPassword: string;
+}
+
 export interface ProfileInput {
   /**
      * @minLength 3
@@ -383,50 +410,10 @@ export interface ReferralSummary {
   diamondsEarned: number;
 }
 
-export type ReferralPortalAccessStatus = typeof ReferralPortalAccessStatus[keyof typeof ReferralPortalAccessStatus];
-
-
-export const ReferralPortalAccessStatus = {
-  not_requested: 'not_requested',
-  pending: 'pending',
-  approved: 'approved',
-  revoked: 'revoked',
-} as const;
-
-export type ReferralPortalAccessRequestedRole = typeof ReferralPortalAccessRequestedRole[keyof typeof ReferralPortalAccessRequestedRole];
-
-
-export const ReferralPortalAccessRequestedRole = {
-  none: 'none',
-  referee: 'referee',
-  admin: 'admin',
-} as const;
-
-export interface ReferralPortalAccess {
-  status: ReferralPortalAccessStatus;
-  requestedRole: ReferralPortalAccessRequestedRole;
-  /** @nullable */
-  requestedAt: string | null;
-  /** @nullable */
-  reviewedAt: string | null;
-}
-
-export type ReferralPortalAccessInputRequestedRole = typeof ReferralPortalAccessInputRequestedRole[keyof typeof ReferralPortalAccessInputRequestedRole];
-
-
-export const ReferralPortalAccessInputRequestedRole = {
-  referee: 'referee',
-} as const;
-
-export interface ReferralPortalAccessInput {
-  requestedRole: ReferralPortalAccessInputRequestedRole;
-}
-
 export type ReferralPortalAccessActionInputAction = typeof ReferralPortalAccessActionInputAction[keyof typeof ReferralPortalAccessActionInputAction];
 
 
 export const ReferralPortalAccessActionInputAction = {
-  approve: 'approve',
   revoke: 'revoke',
 } as const;
 
@@ -470,7 +457,16 @@ export interface AdminReferralPortalAccess {
   requestedAt: string;
   /** @nullable */
   reviewedAt: string | null;
+  hasPortalPassword: boolean;
 }
+
+export type ReferralPortalCurrentPurchaseStatus = typeof ReferralPortalCurrentPurchaseStatus[keyof typeof ReferralPortalCurrentPurchaseStatus];
+
+
+export const ReferralPortalCurrentPurchaseStatus = {
+  active: 'active',
+  inactive: 'inactive',
+} as const;
 
 export interface ReferralPortalCurrentPurchase {
   packageId: string;
@@ -478,7 +474,17 @@ export interface ReferralPortalCurrentPurchase {
   /** @minimum 0 */
   diamonds: number;
   purchasedAt: string;
+  status: ReferralPortalCurrentPurchaseStatus;
+  expiresAt: string;
 }
+
+export type ReferralPortalReferralPackageStatus = typeof ReferralPortalReferralPackageStatus[keyof typeof ReferralPortalReferralPackageStatus];
+
+
+export const ReferralPortalReferralPackageStatus = {
+  active: 'active',
+  inactive: 'inactive',
+} as const;
 
 export interface ReferralPortalReferral {
   referralId: string;
@@ -487,6 +493,7 @@ export interface ReferralPortalReferral {
   referredUsername: string;
   referredFullName: string;
   joinedAt: string;
+  packageStatus: ReferralPortalReferralPackageStatus;
   purchasedPackages: ReferralPortalCurrentPurchase[];
   /** @minimum 0 */
   diamondsSpent: number;

@@ -25,12 +25,16 @@ import {
   SendAdminSupportMessageParams,
   SendAdminSupportMessageResponse,
   GetAdminReferralPortalAccessResponse,
+  RegisterReferralAffiliateBody,
+  RegisterReferralAffiliateResponse,
+  ResetReferralAffiliatePasswordParams,
+  ResetReferralAffiliatePasswordResponse,
   UpdateAdminReferralPortalAccessBody,
   UpdateAdminReferralPortalAccessParams,
   UpdateAdminReferralPortalAccessResponse,
 } from "@workspace/api-zod";
-import { randomUUID } from "node:crypto";
-import { publicAccount } from "../lib/account-session.js";
+import { randomBytes, randomUUID } from "node:crypto";
+import { hashPassword, publicAccount } from "../lib/account-session.js";
 import { ensureTipCatalogSeed, vipPackageMetadata, vipTipPackageIds } from "../lib/tip-catalog.js";
 import { requireAdmin } from "../lib/admin-access.js";
 import { configureUpcomingFixtures, FixtureProviderError, getFootballDataLiveScores, type FootballDataLiveScore } from "../lib/football-data.js";
@@ -139,11 +143,14 @@ function adminReferralPortalAccessResponse(row: {
   status: "pending" | "approved" | "revoked";
   requestedAt: Date;
   reviewedAt: Date | null;
+  portalPasswordHash: string | null;
 }) {
+  const { portalPasswordHash, ...access } = row;
   return {
-    ...row,
-    requestedAt: row.requestedAt.toISOString(),
-    reviewedAt: row.reviewedAt?.toISOString() ?? null,
+    ...access,
+    hasPortalPassword: Boolean(portalPasswordHash),
+    requestedAt: access.requestedAt.toISOString(),
+    reviewedAt: access.reviewedAt?.toISOString() ?? null,
   };
 }
 
@@ -157,15 +164,134 @@ router.get("/admin/referral-portal/access", async (_req, res): Promise<void> => 
     status: referralPortalAccess.status,
     requestedAt: referralPortalAccess.requestedAt,
     reviewedAt: referralPortalAccess.reviewedAt,
+    portalPasswordHash: referralPortalAccess.portalPasswordHash,
   }).from(referralPortalAccess)
     .innerJoin(accounts, eq(referralPortalAccess.accountId, accounts.id))
+    .where(inArray(referralPortalAccess.status, ["approved", "revoked"]))
     .orderBy(desc(referralPortalAccess.requestedAt));
-  const ordered = [...rows].sort((a, b) => {
-    if (a.status === "pending" && b.status !== "pending") return -1;
-    if (b.status === "pending" && a.status !== "pending") return 1;
-    return b.requestedAt.getTime() - a.requestedAt.getTime();
-  }).map(adminReferralPortalAccessResponse);
+  const ordered = [...rows].sort((a, b) => b.requestedAt.getTime() - a.requestedAt.getTime())
+    .map(adminReferralPortalAccessResponse);
   res.json(GetAdminReferralPortalAccessResponse.parse(ordered));
+});
+
+router.post("/admin/referral-portal/affiliates", async (req, res): Promise<void> => {
+  const parsed = RegisterReferralAffiliateBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Enter the email address of an existing ProBet user." });
+    return;
+  }
+  const email = parsed.data.email.trim().toLowerCase();
+  const [existingAccount] = await db.select({ id: accounts.id })
+    .from(accounts)
+    .where(eq(accounts.email, email))
+    .limit(1);
+  if (!existingAccount) {
+    res.status(404).json({ error: "No ProBet user account uses that email. Ask them to create a user account first." });
+    return;
+  }
+
+  const result = await db.transaction(async (tx) => {
+    const [account] = await tx.select().from(accounts)
+      .where(eq(accounts.id, existingAccount.id))
+      .for("update")
+      .limit(1);
+    if (!account) return { kind: "missing" as const };
+
+    const [current] = await tx.select().from(referralPortalAccess)
+      .where(eq(referralPortalAccess.accountId, account.id))
+      .for("update")
+      .limit(1);
+    if (current?.status === "approved" && current.portalPasswordHash) {
+      return { kind: "already-registered" as const };
+    }
+
+    const generatedPassword = randomBytes(18).toString("base64url");
+    const portalPasswordHash = await hashPassword(generatedPassword);
+    const now = new Date();
+    const accessValues = {
+      requestedRole: "referee" as const,
+      status: "approved" as const,
+      portalPasswordHash,
+      requestedAt: now,
+      reviewedAt: now,
+      reviewedByAccountId: req.probetAccountId ?? null,
+    };
+    if (current) {
+      await tx.update(referralPortalAccess)
+        .set(accessValues)
+        .where(eq(referralPortalAccess.accountId, account.id));
+    } else {
+      await tx.insert(referralPortalAccess).values({
+        accountId: account.id,
+        ...accessValues,
+      });
+    }
+
+    return {
+      kind: "registered" as const,
+      account,
+      generatedPassword,
+    };
+  });
+
+  if (result.kind === "missing") {
+    res.status(404).json({ error: "ProBet user account not found." });
+    return;
+  }
+  if (result.kind === "already-registered") {
+    res.status(409).json({ error: "This user is already registered as an affiliate. Use Generate new password if needed." });
+    return;
+  }
+  res.json(RegisterReferralAffiliateResponse.parse({
+    accountId: result.account.id,
+    username: result.account.username,
+    fullName: result.account.fullName,
+    email: result.account.email,
+    generatedPassword: result.generatedPassword,
+  }));
+});
+
+router.post("/admin/referral-portal/affiliates/:accountId/password", async (req, res): Promise<void> => {
+  const params = ResetReferralAffiliatePasswordParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Choose a valid affiliate account." });
+    return;
+  }
+  const generatedPassword = randomBytes(18).toString("base64url");
+  const portalPasswordHash = await hashPassword(generatedPassword);
+  const result = await db.transaction(async (tx) => {
+    const [current] = await tx.select({
+      accountId: referralPortalAccess.accountId,
+      status: referralPortalAccess.status,
+    }).from(referralPortalAccess)
+      .where(eq(referralPortalAccess.accountId, params.data.accountId))
+      .for("update")
+      .limit(1);
+    if (!current || current.status !== "approved") return null;
+    await tx.update(referralPortalAccess)
+      .set({ portalPasswordHash })
+      .where(eq(referralPortalAccess.accountId, current.accountId));
+    const [account] = await tx.select({
+      id: accounts.id,
+      username: accounts.username,
+      fullName: accounts.fullName,
+      email: accounts.email,
+    }).from(accounts)
+      .where(eq(accounts.id, current.accountId))
+      .limit(1);
+    return account ?? null;
+  });
+  if (!result) {
+    res.status(409).json({ error: "Register this affiliate before generating a password." });
+    return;
+  }
+  res.json(ResetReferralAffiliatePasswordResponse.parse({
+    accountId: result.id,
+    username: result.username,
+    fullName: result.fullName,
+    email: result.email,
+    generatedPassword,
+  }));
 });
 
 router.patch("/admin/referral-portal/access/:accountId", async (req, res): Promise<void> => {
@@ -182,21 +308,14 @@ router.patch("/admin/referral-portal/access/:accountId", async (req, res): Promi
     res.status(404).json({ error: "Referral portal access request not found." });
     return;
   }
-  if (input.data.action === "approve" && current.status !== "pending") {
-    res.status(409).json({ error: "Only pending requests can be approved." });
-    return;
-  }
-  if (input.data.action === "revoke" && current.status !== "approved") {
+  if (current.status !== "approved") {
     res.status(409).json({ error: "Only approved access can be revoked." });
     return;
   }
 
   const [updated] = await db.update(referralPortalAccess)
     .set({
-      status: input.data.action === "approve" ? "approved" : "revoked",
-      ...(input.data.action === "approve" && input.data.approvedRole
-        ? { requestedRole: input.data.approvedRole }
-        : {}),
+      status: "revoked",
       reviewedAt: new Date(),
       reviewedByAccountId: req.probetAccountId ?? null,
     })
@@ -218,6 +337,7 @@ router.patch("/admin/referral-portal/access/:accountId", async (req, res): Promi
     status: updated.status,
     requestedAt: updated.requestedAt,
     reviewedAt: updated.reviewedAt,
+    portalPasswordHash: updated.portalPasswordHash,
   })));
 });
 

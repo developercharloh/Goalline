@@ -649,23 +649,28 @@ export const GetReferralSummaryResponse = zod.object({
 })
 
 
-export const GetReferralPortalAccessResponse = zod.object({
-  "status": zod.enum(['not_requested', 'pending', 'approved', 'revoked']),
-  "requestedRole": zod.enum(['none', 'referee', 'admin']),
-  "requestedAt": zod.coerce.date().nullable(),
-  "reviewedAt": zod.coerce.date().nullable()
+export const signInAffiliatePortalBodyEmailMax = 254;
+
+export const signInAffiliatePortalBodyPasswordMax = 128;
+
+
+
+export const SignInAffiliatePortalBody = zod.object({
+  "email": zod.string().email().max(signInAffiliatePortalBodyEmailMax),
+  "password": zod.string().min(1).max(signInAffiliatePortalBodyPasswordMax)
 })
 
-
-export const RequestReferralPortalAccessBody = zod.object({
-  "requestedRole": zod.enum(['referee'])
+export const SignInAffiliatePortalResponse = zod.object({
+  "account": zod.object({
+  "id": zod.string().uuid(),
+  "email": zod.string().email(),
+  "username": zod.string(),
+  "fullName": zod.string(),
+  "phone": zod.string(),
+  "country": zod.string(),
+  "role": zod.enum(['user', 'admin']),
+  "legacyLinked": zod.boolean()
 })
-
-export const RequestReferralPortalAccessResponse = zod.object({
-  "status": zod.enum(['not_requested', 'pending', 'approved', 'revoked']),
-  "requestedRole": zod.enum(['none', 'referee', 'admin']),
-  "requestedAt": zod.coerce.date().nullable(),
-  "reviewedAt": zod.coerce.date().nullable()
 })
 
 
@@ -726,11 +731,14 @@ export const GetReferralPortalDashboardResponse = zod.object({
   "referredUsername": zod.string(),
   "referredFullName": zod.string(),
   "joinedAt": zod.coerce.date(),
+  "packageStatus": zod.enum(['active', 'inactive']),
   "purchasedPackages": zod.array(zod.object({
   "packageId": zod.string(),
   "packageTitle": zod.string(),
   "diamonds": zod.number().int().min(getReferralPortalDashboardResponseReferralsItemPurchasedPackagesItemDiamondsMin),
-  "purchasedAt": zod.coerce.date()
+  "purchasedAt": zod.coerce.date(),
+  "status": zod.enum(['active', 'inactive']),
+  "expiresAt": zod.coerce.date()
 })),
   "diamondsSpent": zod.number().int().min(getReferralPortalDashboardResponseReferralsItemDiamondsSpentMin),
   "diamondsEarned": zod.number().int().min(getReferralPortalDashboardResponseReferralsItemDiamondsEarnedMin)
@@ -756,9 +764,54 @@ export const GetAdminReferralPortalAccessResponseItem = zod.object({
   "requestedRole": zod.enum(['referee', 'admin']),
   "status": zod.enum(['pending', 'approved', 'revoked']),
   "requestedAt": zod.coerce.date(),
-  "reviewedAt": zod.coerce.date().nullable()
+  "reviewedAt": zod.coerce.date().nullable(),
+  "hasPortalPassword": zod.boolean()
 })
 export const GetAdminReferralPortalAccessResponse = zod.array(GetAdminReferralPortalAccessResponseItem)
+
+
+export const registerReferralAffiliateBodyEmailMax = 254;
+
+
+
+export const RegisterReferralAffiliateBody = zod.object({
+  "email": zod.string().email().max(registerReferralAffiliateBodyEmailMax)
+})
+
+export const registerReferralAffiliateResponseGeneratedPasswordMin = 16;
+export const registerReferralAffiliateResponseGeneratedPasswordMax = 64;
+
+
+
+export const RegisterReferralAffiliateResponse = zod.object({
+  "accountId": zod.string(),
+  "username": zod.string(),
+  "fullName": zod.string(),
+  "email": zod.string().email(),
+  "generatedPassword": zod.string().min(registerReferralAffiliateResponseGeneratedPasswordMin).max(registerReferralAffiliateResponseGeneratedPasswordMax)
+})
+
+
+export const resetReferralAffiliatePasswordPathAccountIdMax = 100;
+
+
+
+export const ResetReferralAffiliatePasswordParams = zod.object({
+  "accountId": zod.coerce.string().min(1).max(resetReferralAffiliatePasswordPathAccountIdMax)
+})
+
+export const resetReferralAffiliatePasswordResponseGeneratedPasswordMin = 16;
+export const resetReferralAffiliatePasswordResponseGeneratedPasswordMax = 64;
+
+
+
+export const ResetReferralAffiliatePasswordResponse = zod.object({
+  "accountId": zod.string(),
+  "username": zod.string(),
+  "fullName": zod.string(),
+  "email": zod.string().email(),
+  "generatedPassword": zod.string().min(resetReferralAffiliatePasswordResponseGeneratedPasswordMin).max(resetReferralAffiliatePasswordResponseGeneratedPasswordMax)
+})
 
 
 export const updateAdminReferralPortalAccessPathAccountIdMax = 100;
@@ -770,7 +823,7 @@ export const UpdateAdminReferralPortalAccessParams = zod.object({
 })
 
 export const UpdateAdminReferralPortalAccessBody = zod.object({
-  "action": zod.enum(['approve', 'revoke']),
+  "action": zod.enum(['revoke']),
   "approvedRole": zod.enum(['referee', 'admin']).optional()
 })
 
@@ -782,7 +835,8 @@ export const UpdateAdminReferralPortalAccessResponse = zod.object({
   "requestedRole": zod.enum(['referee', 'admin']),
   "status": zod.enum(['pending', 'approved', 'revoked']),
   "requestedAt": zod.coerce.date(),
-  "reviewedAt": zod.coerce.date().nullable()
+  "reviewedAt": zod.coerce.date().nullable(),
+  "hasPortalPassword": zod.boolean()
 })
 
 

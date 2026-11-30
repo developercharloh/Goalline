@@ -33,6 +33,7 @@ import type {
   AdminTipPackage,
   AdminTipPackageInput,
   AdminUser,
+  AffiliatePortalSignInInput,
   AuthAction,
   AuthMe,
   AuthSession,
@@ -55,9 +56,9 @@ import type {
   ProfileInput,
   PurchaseInput,
   PurchaseResult,
-  ReferralPortalAccess,
+  ReferralAffiliateCredential,
+  ReferralAffiliateRegistrationInput,
   ReferralPortalAccessActionInput,
-  ReferralPortalAccessInput,
   ReferralPortalDashboard,
   ReferralSummary,
   SignInInput,
@@ -2027,110 +2028,15 @@ export function useGetReferralSummary<TData = Awaited<ReturnType<typeof getRefer
 
 
 
-export const getGetReferralPortalAccessUrl = () => {
+export const getSignInAffiliatePortalUrl = () => {
 
 
 
 
-  return `/api/portal/access-request`
+  return `/api/portal/signin`
 }
 
-export const getReferralPortalAccess = async ( options?: Parameters<typeof customFetch>[1]): Promise<ReferralPortalAccess> => {
-
-  return customFetch<ReferralPortalAccess>(getGetReferralPortalAccessUrl(),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getGetReferralPortalAccessQueryKey = () => {
-    return [
-    `/api/portal/access-request`
-    ] as const;
-    }
-
-
-export const getGetReferralPortalAccessQueryOptions = <TData = Awaited<ReturnType<typeof getReferralPortalAccess>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReferralPortalAccess>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetReferralPortalAccessQueryKey();
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getReferralPortalAccess>>> = ({ signal }) => getReferralPortalAccess({ signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getReferralPortalAccess>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
-}
-
-export type GetReferralPortalAccessQueryResult = NonNullable<Awaited<ReturnType<typeof getReferralPortalAccess>>>
-export type GetReferralPortalAccessQueryError = ErrorType<unknown>
-
-
-export function useGetReferralPortalAccess<TData = Awaited<ReturnType<typeof getReferralPortalAccess>>, TError = ErrorType<unknown>>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReferralPortalAccess>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getReferralPortalAccess>>,
-          TError,
-          Awaited<ReturnType<typeof getReferralPortalAccess>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetReferralPortalAccess<TData = Awaited<ReturnType<typeof getReferralPortalAccess>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReferralPortalAccess>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getReferralPortalAccess>>,
-          TError,
-          Awaited<ReturnType<typeof getReferralPortalAccess>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetReferralPortalAccess<TData = Awaited<ReturnType<typeof getReferralPortalAccess>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReferralPortalAccess>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-
-export function useGetReferralPortalAccess<TData = Awaited<ReturnType<typeof getReferralPortalAccess>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getReferralPortalAccess>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
-
-  const queryOptions = getGetReferralPortalAccessQueryOptions(options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-
-export const getRequestReferralPortalAccessUrl = () => {
-
-
-
-
-  return `/api/portal/access-request`
-}
-
-export const requestReferralPortalAccess = async (referralPortalAccessInput: ReferralPortalAccessInput, options?: Parameters<typeof customFetch>[1]): Promise<ReferralPortalAccess> => {
+export const signInAffiliatePortal = async (affiliatePortalSignInInput: AffiliatePortalSignInInput, options?: Parameters<typeof customFetch>[1]): Promise<AuthSession> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
     if (!h) return {};
@@ -2146,12 +2052,12 @@ export const requestReferralPortalAccess = async (referralPortalAccessInput: Ref
     }
     return headers;
   };
-return customFetch<ReferralPortalAccess>(getRequestReferralPortalAccessUrl(),
+return customFetch<AuthSession>(getSignInAffiliatePortalUrl(),
   {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
-    body: JSON.stringify(referralPortalAccessInput)
+    body: JSON.stringify(affiliatePortalSignInInput)
   }
 );}
 
@@ -2159,13 +2065,13 @@ return customFetch<ReferralPortalAccess>(getRequestReferralPortalAccessUrl(),
 
 
 
-export const getRequestReferralPortalAccessMutationKey = () => ['requestReferralPortalAccess'] as const;
+export const getSignInAffiliatePortalMutationKey = () => ['signInAffiliatePortal'] as const;
 
-export const getRequestReferralPortalAccessMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestReferralPortalAccess>>, TError,RequestReferralPortalAccessMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof requestReferralPortalAccess>>, TError,RequestReferralPortalAccessMutationVariables, TContext> => {
+export const getSignInAffiliatePortalMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signInAffiliatePortal>>, TError,SignInAffiliatePortalMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof signInAffiliatePortal>>, TError,SignInAffiliatePortalMutationVariables, TContext> => {
 
-const mutationKey = getRequestReferralPortalAccessMutationKey();
+const mutationKey = getSignInAffiliatePortalMutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -2175,10 +2081,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestReferralPortalAccess>>, RequestReferralPortalAccessMutationVariables> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof signInAffiliatePortal>>, SignInAffiliatePortalMutationVariables> = (props) => {
           const {data} = props ?? {};
 
-          return  requestReferralPortalAccess(data,requestOptions)
+          return  signInAffiliatePortal(data,requestOptions)
         }
 
 
@@ -2188,20 +2094,20 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type RequestReferralPortalAccessMutationResult = NonNullable<Awaited<ReturnType<typeof requestReferralPortalAccess>>>
-    export type RequestReferralPortalAccessMutationBody = BodyType<ReferralPortalAccessInput>
-    export type RequestReferralPortalAccessMutationError = ErrorType<unknown>
-    export type RequestReferralPortalAccessMutationVariables = {data: BodyType<ReferralPortalAccessInput>}
+    export type SignInAffiliatePortalMutationResult = NonNullable<Awaited<ReturnType<typeof signInAffiliatePortal>>>
+    export type SignInAffiliatePortalMutationBody = BodyType<AffiliatePortalSignInInput>
+    export type SignInAffiliatePortalMutationError = ErrorType<unknown>
+    export type SignInAffiliatePortalMutationVariables = {data: BodyType<AffiliatePortalSignInInput>}
 
-    export const useRequestReferralPortalAccess = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestReferralPortalAccess>>, TError,RequestReferralPortalAccessMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+    export const useSignInAffiliatePortal = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof signInAffiliatePortal>>, TError,SignInAffiliatePortalMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof requestReferralPortalAccess>>,
+        Awaited<ReturnType<typeof signInAffiliatePortal>>,
         TError,
-        RequestReferralPortalAccessMutationVariables,
+        SignInAffiliatePortalMutationVariables,
         TContext
       > => {
-      return useMutation(getRequestReferralPortalAccessMutationOptions(options), queryClient);
+      return useMutation(getSignInAffiliatePortalMutationOptions(options), queryClient);
     }
 
 export const getGetReferralPortalDashboardUrl = () => {
@@ -2393,6 +2299,156 @@ export function useGetAdminReferralPortalAccess<TData = Awaited<ReturnType<typeo
 
 
 
+
+export const getRegisterReferralAffiliateUrl = () => {
+
+
+
+
+  return `/api/admin/referral-portal/affiliates`
+}
+
+export const registerReferralAffiliate = async (referralAffiliateRegistrationInput: ReferralAffiliateRegistrationInput, options?: Parameters<typeof customFetch>[1]): Promise<ReferralAffiliateCredential> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ReferralAffiliateCredential>(getRegisterReferralAffiliateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(referralAffiliateRegistrationInput)
+  }
+);}
+
+
+
+
+
+export const getRegisterReferralAffiliateMutationKey = () => ['registerReferralAffiliate'] as const;
+
+export const getRegisterReferralAffiliateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerReferralAffiliate>>, TError,RegisterReferralAffiliateMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof registerReferralAffiliate>>, TError,RegisterReferralAffiliateMutationVariables, TContext> => {
+
+const mutationKey = getRegisterReferralAffiliateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof registerReferralAffiliate>>, RegisterReferralAffiliateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  registerReferralAffiliate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RegisterReferralAffiliateMutationResult = NonNullable<Awaited<ReturnType<typeof registerReferralAffiliate>>>
+    export type RegisterReferralAffiliateMutationBody = BodyType<ReferralAffiliateRegistrationInput>
+    export type RegisterReferralAffiliateMutationError = ErrorType<unknown>
+    export type RegisterReferralAffiliateMutationVariables = {data: BodyType<ReferralAffiliateRegistrationInput>}
+
+    export const useRegisterReferralAffiliate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerReferralAffiliate>>, TError,RegisterReferralAffiliateMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof registerReferralAffiliate>>,
+        TError,
+        RegisterReferralAffiliateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRegisterReferralAffiliateMutationOptions(options), queryClient);
+    }
+
+export const getResetReferralAffiliatePasswordUrl = (accountId: string,) => {
+
+
+
+
+  return `/api/admin/referral-portal/affiliates/${accountId}/password`
+}
+
+export const resetReferralAffiliatePassword = async (accountId: string, options?: Parameters<typeof customFetch>[1]): Promise<ReferralAffiliateCredential> => {
+
+  return customFetch<ReferralAffiliateCredential>(getResetReferralAffiliatePasswordUrl(accountId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getResetReferralAffiliatePasswordMutationKey = () => ['resetReferralAffiliatePassword'] as const;
+
+export const getResetReferralAffiliatePasswordMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetReferralAffiliatePassword>>, TError,ResetReferralAffiliatePasswordMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resetReferralAffiliatePassword>>, TError,ResetReferralAffiliatePasswordMutationVariables, TContext> => {
+
+const mutationKey = getResetReferralAffiliatePasswordMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resetReferralAffiliatePassword>>, ResetReferralAffiliatePasswordMutationVariables> = (props) => {
+          const {accountId} = props ?? {};
+
+          return  resetReferralAffiliatePassword(accountId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResetReferralAffiliatePasswordMutationResult = NonNullable<Awaited<ReturnType<typeof resetReferralAffiliatePassword>>>
+
+    export type ResetReferralAffiliatePasswordMutationError = ErrorType<unknown>
+    export type ResetReferralAffiliatePasswordMutationVariables = {accountId: string}
+
+    export const useResetReferralAffiliatePassword = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetReferralAffiliatePassword>>, TError,ResetReferralAffiliatePasswordMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof resetReferralAffiliatePassword>>,
+        TError,
+        ResetReferralAffiliatePasswordMutationVariables,
+        TContext
+      > => {
+      return useMutation(getResetReferralAffiliatePasswordMutationOptions(options), queryClient);
+    }
 
 export const getUpdateAdminReferralPortalAccessUrl = (accountId: string,) => {
 

@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ReferralPortalCurrentPurchaseStatus } from './referralPortalCurrentPurchaseStatus';
 
 export interface ReferralPortalCurrentPurchase {
   packageId: string;
@@ -12,4 +13,6 @@ export interface ReferralPortalCurrentPurchase {
   /** @minimum 0 */
   diamonds: number;
   purchasedAt: Date;
+  status: ReferralPortalCurrentPurchaseStatus;
+  expiresAt: Date;
 }

@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ReferralPortalCurrentPurchase } from './referralPortalCurrentPurchase';
+import type { ReferralPortalReferralPackageStatus } from './referralPortalReferralPackageStatus';
 
 export interface ReferralPortalReferral {
   referralId: string;
@@ -14,6 +15,7 @@ export interface ReferralPortalReferral {
   referredUsername: string;
   referredFullName: string;
   joinedAt: Date;
+  packageStatus: ReferralPortalReferralPackageStatus;
   purchasedPackages: ReferralPortalCurrentPurchase[];
   /** @minimum 0 */
   diamondsSpent: number;

@@ -7,6 +7,7 @@ export const referralPortalAccess = pgTable("probet_referral_portal_access", {
   accountId: text("account_id").primaryKey().references(() => accounts.id, { onDelete: "cascade" }),
   requestedRole: text("requested_role").$type<"admin" | "referee">().notNull(),
   status: text("status").$type<"pending" | "approved" | "revoked">().notNull().default("pending"),
+  portalPasswordHash: text("portal_password_hash"),
   requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
   reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
   reviewedByAccountId: text("reviewed_by_account_id").references(() => accounts.id, { onDelete: "set null" }),

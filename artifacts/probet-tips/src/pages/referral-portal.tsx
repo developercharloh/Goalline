@@ -1,14 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  getGetReferralPortalAccessQueryKey,
-  getGetReferralPortalDashboardQueryKey,
-  useGetReferralPortalAccess,
+  getGetAuthMeQueryKey,
   useGetReferralPortalDashboard,
-  useRequestReferralPortalAccess,
   type ReferralPortalDashboard,
 } from "@workspace/api-client-react";
-import { ArrowUpRight, CheckCircle2, Clock3, Copy, Gem, ShieldCheck, Users, Wallet } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, Copy, Gem, ShieldCheck, Users, Wallet } from "lucide-react";
 import { AppShell, ErrorCard, PageHeader, Sk } from "@/components/app-shell";
 import { errMsg } from "@/lib/probet";
 import { USER_APP_URL } from "@/lib/portal-host";
@@ -74,7 +71,7 @@ function ApprovedDashboard({ data }: { data: ReferralPortalDashboard }) {
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Referral totals">
         <StatCard label="Sign-ups" value={data.totals.invitedCount} icon={Users} />
-        <StatCard label="Purchased VIP" value={data.totals.purchasedCount} icon={CheckCircle2} />
+        <StatCard label="Active VIP" value={data.totals.purchasedCount} icon={CheckCircle2} />
         <StatCard label="Diamonds spent" value={data.totals.diamondsSpent} icon={Wallet} />
         <StatCard label="Diamonds earned" value={data.totals.diamondsEarned} icon={Gem} />
       </section>
@@ -133,17 +130,20 @@ function ApprovedDashboard({ data }: { data: ReferralPortalDashboard }) {
                     {data.viewerRole === "admin" && <p className="mt-1 text-xs text-muted-foreground">Invited by @{referral.referrerUsername}</p>}
                   </div>
                   <div className="text-right text-sm">
+                    <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-bold ${referral.packageStatus === "active" ? "border-win/20 bg-win/10 text-win" : "border-border text-muted-foreground"}`}>
+                      {referral.packageStatus === "active" ? "Package active" : "Package inactive"}
+                    </span>
                     <p className="font-bold">{referral.diamondsSpent} 💎 spent</p>
                     <p className="font-bold text-gold">{referral.diamondsEarned} 💎 commission</p>
                   </div>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {referral.purchasedPackages.length ? referral.purchasedPackages.map((purchase) => (
-                    <span key={`${referral.referralId}-${purchase.packageId}`} className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold">
-                      {purchase.packageTitle} · {purchase.diamonds} 💎 · {formatDate(purchase.purchasedAt)}
+                    <span key={`${referral.referralId}-${purchase.packageId}`} className={`rounded-full border px-3 py-1 text-xs font-semibold ${purchase.status === "active" ? "border-win/20 bg-win/10 text-win" : "border-border text-muted-foreground"}`}>
+                      {purchase.packageTitle} · {purchase.diamonds} 💎 · {purchase.status === "active" ? "Active until" : "Expired"} {formatDate(purchase.expiresAt)}
                     </span>
                   )) : (
-                    <span className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">No VIP package recorded</span>
+                    <span className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">No VIP package · Inactive</span>
                   )}
                 </div>
               </article>
@@ -189,64 +189,28 @@ function ApprovedDashboard({ data }: { data: ReferralPortalDashboard }) {
 
 export default function ReferralPortalPage() {
   const queryClient = useQueryClient();
-  const access = useGetReferralPortalAccess({
-    query: { refetchInterval: 20_000, refetchOnWindowFocus: true },
-  });
-  const requestAccess = useRequestReferralPortalAccess();
   const dashboard = useGetReferralPortalDashboard({
     query: {
-      enabled: access.data?.status === "approved",
-      queryKey: getGetReferralPortalDashboardQueryKey(),
       refetchInterval: 30_000,
       refetchOnWindowFocus: true,
     },
   });
-  function submitRequest() {
-    requestAccess.mutate({ data: { requestedRole: "referee" } }, {
-      onSuccess: () => {
-        void queryClient.invalidateQueries({ queryKey: getGetReferralPortalAccessQueryKey() });
-      },
-    });
-  }
+  useEffect(() => {
+    if (dashboard.error && "status" in dashboard.error && dashboard.error.status === 401) {
+      void queryClient.invalidateQueries({ queryKey: getGetAuthMeQueryKey() });
+    }
+  }, [dashboard.error, queryClient]);
 
-  if (access.isLoading) return <AppShell title="Referral portal" referralPortal><Sk className="h-80" /></AppShell>;
-  if (access.error) return <AppShell title="Referral portal" referralPortal><ErrorCard message={errMsg(access.error)} onRetry={() => void access.refetch()} /></AppShell>;
+  if (dashboard.isLoading) return <AppShell title="Referral portal" referralPortal><Sk className="h-80" /></AppShell>;
+  if (dashboard.error) return <AppShell title="Referral portal" referralPortal><ErrorCard message={errMsg(dashboard.error)} onRetry={() => void dashboard.refetch()} /></AppShell>;
 
   return (
     <AppShell title="Referral portal" referralPortal>
       <PageHeader
         title="Referral Portal"
-        subtitle="Track referred sign-ups, VIP purchases and Diamond commissions."
+        subtitle="Share your invite link and track sign-ups, package status and Diamond commissions."
       />
-
-      {access.data?.status === "approved" ? (
-        dashboard.isLoading ? <Sk className="h-96" />
-          : dashboard.error ? <ErrorCard message={errMsg(dashboard.error)} onRetry={() => void dashboard.refetch()} />
-            : dashboard.data && <ApprovedDashboard data={dashboard.data} />
-      ) : (
-        <section className="glass mx-auto max-w-2xl rounded-3xl p-6 sm:p-8">
-          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-primary/20 bg-primary/10 text-primary">
-            {access.data?.status === "pending" ? <Clock3 className="h-7 w-7" /> : <ShieldCheck className="h-7 w-7" />}
-          </div>
-          <h2 className="mt-4 text-center font-display text-2xl font-extrabold">
-            {access.data?.status === "pending" ? "Approval pending" : access.data?.status === "revoked" ? "Portal access revoked" : "Approval pending"}
-          </h2>
-          <p className="mx-auto mt-2 max-w-lg text-center text-sm leading-relaxed text-muted-foreground">
-            {access.data?.status === "pending"
-              ? "Your sign-in request has been sent to the main administrator. You can sign in normally; referral data will unlock after approval."
-              : access.data?.status === "revoked"
-                ? "Your portal access was revoked by the main administrator. You may request approval again."
-                : "Your access request is being prepared for the main administrator."}
-          </p>
-
-          {requestAccess.error && <p className="mt-4 rounded-xl border border-loss/30 bg-loss/10 p-3 text-sm text-loss" role="alert">{errMsg(requestAccess.error)}</p>}
-          {access.data?.status === "revoked" && (
-            <button type="button" onClick={submitRequest} disabled={requestAccess.isPending} data-testid="button-submit-portal-access" className="btn-blue mt-5 w-full rounded-xl py-3 font-bold disabled:opacity-60">
-              {requestAccess.isPending ? "Submitting request…" : "Request access again"}
-            </button>
-          )}
-        </section>
-      )}
+      {dashboard.data && <ApprovedDashboard data={dashboard.data} />}
     </AppShell>
   );
 }

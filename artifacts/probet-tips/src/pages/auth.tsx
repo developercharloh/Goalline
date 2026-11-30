@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetAuthMeQueryKey,
   useSignIn,
+  useSignInAffiliatePortal,
   useSignUp,
 } from "@workspace/api-client-react";
 import { AlertCircle, Eye, EyeOff, LockKeyhole, Mail, UserRound } from "lucide-react";
@@ -174,6 +175,7 @@ export function SignUpPage() {
 
 export function SignInPage() {
   const signIn = useSignIn();
+  const affiliateSignIn = useSignInAffiliatePortal();
   const queryClient = useQueryClient();
   const [, setLocation] = useLocation();
   const referralPortal = isReferralPortalHost();
@@ -185,24 +187,35 @@ export function SignInPage() {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(event.currentTarget).entries());
-    signIn.mutate({
-      data: {
-        identifier: String(values.identifier ?? "").trim(),
-        password: String(values.password ?? ""),
-      },
-    }, {
-      onSuccess: (result) => {
+    const onSuccess = (result: { account: NonNullable<ReturnType<typeof useSignIn>["data"]>["account"] }) => {
         queryClient.setQueryData(getGetAuthMeQueryKey(), { account: result.account, legacySession: false });
         queryClient.invalidateQueries();
         setLocation(requestedReturnTo ? returnTo : isAdminPortalHost() || isReferralPortalHost() ? "/" : returnTo);
-      },
-    });
+      };
+    if (referralPortal) {
+      affiliateSignIn.mutate({
+        data: {
+          email: String(values.identifier ?? "").trim().toLowerCase(),
+          password: String(values.password ?? ""),
+        },
+      }, { onSuccess });
+    } else {
+      signIn.mutate({
+        data: {
+          identifier: String(values.identifier ?? "").trim(),
+          password: String(values.password ?? ""),
+        },
+      }, { onSuccess });
+    }
   }
+
+  const isPending = referralPortal ? affiliateSignIn.isPending : signIn.isPending;
+  const error = referralPortal ? affiliateSignIn.error : signIn.error;
 
   return (
     <AuthFrame
       title="Welcome Back"
-      subtitle={referralPortal ? "Sign in with your ProBet Tips email and password." : "Sign in with your email or username and password."}
+      subtitle={referralPortal ? "Sign in with your ProBet email and affiliate password issued by the main admin." : "Sign in with your email or username and password."}
     >
       <form onSubmit={submit} className="grid gap-4" data-testid="form-signin">
         {accountCreated && <p className="rounded-xl border border-win/30 bg-win/10 p-3 text-sm text-win" role="status">Account created. Sign in to continue.</p>}
@@ -215,13 +228,13 @@ export function SignInPage() {
           maxLength={254}
         />
         <Field label="Password" name="password" type="password" autoComplete="current-password" minLength={1} maxLength={128} />
-        <FormError message={signIn.error ? errMsg(signIn.error) : ""} />
-        <button disabled={signIn.isPending} className="btn-blue rounded-xl py-3 font-bold disabled:opacity-60" data-testid="button-signin">
-          {signIn.isPending ? "Signing in…" : "Sign In"}
+        <FormError message={error ? errMsg(error) : ""} />
+        <button disabled={isPending} className="btn-blue rounded-xl py-3 font-bold disabled:opacity-60" data-testid="button-signin">
+          {isPending ? "Signing in…" : "Sign In"}
         </button>
         <p className="text-center text-sm text-muted-foreground">
           {referralPortal ? (
-            <>Need a ProBet Tips account? <a href={`${USER_APP_URL}/sign-up`} className="font-bold text-primary">Create one on ProBet Tips</a></>
+            <>Affiliate access is issued by the main administrator. <a href={`${USER_APP_URL}`} className="font-bold text-primary">Open ProBet Tips</a></>
           ) : (
             <>New to ProBet Tips? <Link href="/sign-up" className="font-bold text-primary">Create account</Link></>
           )}

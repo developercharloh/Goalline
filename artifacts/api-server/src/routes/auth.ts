@@ -149,6 +149,15 @@ router.post("/auth/signup", signUpLimit, async (req, res): Promise<void> => {
 });
 
 router.post("/auth/signin", signInLimit, async (req, res): Promise<void> => {
+  const requestHost = (req.get("x-forwarded-host") ?? req.get("host") ?? "")
+    .split(",")[0]
+    .trim()
+    .toLowerCase()
+    .split(":")[0];
+  if (requestHost === "referrals-probet-tips.vercel.app") {
+    res.status(403).json({ error: "Use the affiliate password issued by the main administrator." });
+    return;
+  }
   const parsed = SignInBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Enter your email or username and password." });
@@ -184,6 +193,13 @@ router.post("/auth/signout", async (req, res): Promise<void> => {
     await db.delete(accountSessions).where(eq(accountSessions.tokenHash, req.probetSessionHash));
   }
   clearSessionCookie(res);
+  res.clearCookie("probet_affiliate_portal_account", {
+    signed: true,
+    httpOnly: true,
+    sameSite: "lax",
+    secure: req.secure || req.get("x-forwarded-proto") === "https",
+    path: "/",
+  });
   res.json(SignOutResponse.parse({ success: true }));
 });
 

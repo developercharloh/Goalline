@@ -537,7 +537,7 @@ function UserManager() {
 export default function AdminPage() {
   const auth = useGetAuthMe();
   const [tab, setTab] = useState<AdminTab>("tips");
-  const heading = useMemo(() => tab === "tips" ? "Tips" : tab === "users" ? "Profiles" : tab === "support" ? "Support" : "Referral portal", [tab]);
+  const heading = useMemo(() => tab === "tips" ? "Tips" : tab === "users" ? "Profiles" : tab === "support" ? "Support" : "Affiliates", [tab]);
 
   if (auth.isLoading) return <AppShell adminPortal><Sk className="h-20" /></AppShell>;
   if (auth.error) return <AppShell adminPortal><ErrorCard message={adminErrMsg(auth.error)} onRetry={() => auth.refetch()} /></AppShell>;
@@ -548,12 +548,12 @@ export default function AdminPage() {
 
   return (
     <AppShell title="Admin portal" adminPortal>
-      <PageHeader title="Admin Portal" subtitle="Manage VIP fixtures, user profiles, support, and referral portal access." />
+      <PageHeader title="Admin Portal" subtitle="Manage VIP fixtures, user profiles, support, and affiliate access." />
       <div className="mb-5 flex gap-2 overflow-x-auto rounded-2xl border border-border bg-background/40 p-1.5" role="tablist" aria-label="Admin sections">
         <button type="button" role="tab" aria-selected={tab === "tips"} onClick={() => setTab("tips")} className={`flex min-w-max flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-bold ${tab === "tips" ? "btn-blue" : "text-muted-foreground hover:bg-secondary"}`} data-testid="tab-admin-tips"><Gem className="h-4 w-4" />Tip packages</button>
         <button type="button" role="tab" aria-selected={tab === "users"} onClick={() => setTab("users")} className={`flex min-w-max flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-bold ${tab === "users" ? "btn-blue" : "text-muted-foreground hover:bg-secondary"}`} data-testid="tab-admin-users"><Users className="h-4 w-4" />User profiles</button>
         <button type="button" role="tab" aria-selected={tab === "support"} onClick={() => setTab("support")} className={`flex min-w-max flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-bold ${tab === "support" ? "btn-blue" : "text-muted-foreground hover:bg-secondary"}`} data-testid="tab-admin-support"><Headset className="h-4 w-4" />Support</button>
-        <button type="button" role="tab" aria-selected={tab === "referrals"} onClick={() => setTab("referrals")} className={`flex min-w-max flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-bold ${tab === "referrals" ? "btn-blue" : "text-muted-foreground hover:bg-secondary"}`} data-testid="tab-admin-referrals"><Shield className="h-4 w-4" />Referrals</button>
+        <button type="button" role="tab" aria-selected={tab === "referrals"} onClick={() => setTab("referrals")} className={`flex min-w-max flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-bold ${tab === "referrals" ? "btn-blue" : "text-muted-foreground hover:bg-secondary"}`} data-testid="tab-admin-referrals"><Shield className="h-4 w-4" />Affiliates</button>
       </div>
       <h2 className="sr-only">{heading}</h2>
       {tab === "tips" ? <PackageManager /> : tab === "users" ? <UserManager /> : tab === "support" ? <AdminSupportInbox /> : null}

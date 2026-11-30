@@ -1,7 +1,10 @@
 import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { randomBytes } from "node:crypto";
+import { rateLimit } from "express-rate-limit";
 import {
   accounts,
+  accountSessions,
   db,
   purchases,
   referralCommissions,
@@ -10,14 +13,23 @@ import {
   tipPackages,
 } from "@workspace/db";
 import {
-  GetReferralPortalAccessResponse,
+  SignInAffiliatePortalBody,
+  SignInAffiliatePortalResponse,
   GetReferralPortalDashboardResponse,
-  RequestReferralPortalAccessBody,
-  RequestReferralPortalAccessResponse,
 } from "@workspace/api-zod";
 import { createReferralCode, REFERRAL_BONUS_DIAMONDS } from "../lib/referrals.js";
+import {
+  clearSessionCookie,
+  createSessionRecord,
+  hashPassword,
+  publicAccount,
+  setSessionCookie,
+  verifyPassword,
+} from "../lib/account-session.js";
+import { hasActiveTipAccess, tipAccessExpiresAt } from "../lib/tip-access.js";
 
 const router: IRouter = Router();
+const signInLimit = rateLimit({ windowMs: 15 * 60_000, limit: 12, standardHeaders: true, legacyHeaders: false, validate: false });
 
 router.use("/portal", (req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
@@ -45,83 +57,73 @@ function requireAccount(req: Request, res: Response, next: NextFunction): void {
   next();
 }
 
-function accessResponse(row: typeof referralPortalAccess.$inferSelect | undefined) {
-  return row
-    ? {
-        status: row.status,
-        requestedRole: row.requestedRole,
-        requestedAt: row.requestedAt.toISOString(),
-        reviewedAt: row.reviewedAt?.toISOString() ?? null,
-      }
-    : { status: "not_requested" as const, requestedRole: "none" as const, requestedAt: null, reviewedAt: null };
-}
-
-async function ensurePendingAccessRequest(accountId: string) {
-  await db.insert(referralPortalAccess).values({
-    accountId,
-    requestedRole: "referee",
-    status: "pending",
-  }).onConflictDoNothing({ target: referralPortalAccess.accountId });
-  const [row] = await db.select().from(referralPortalAccess)
-    .where(eq(referralPortalAccess.accountId, accountId))
-    .limit(1);
-  return row;
-}
-
-router.get("/portal/access-request", requireAccount, async (req, res): Promise<void> => {
-  if (req.probetAccountRole === "admin") {
-    res.json(GetReferralPortalAccessResponse.parse({
-      status: "approved",
-      requestedRole: "admin",
-      requestedAt: null,
-      reviewedAt: null,
-    }));
+async function requireAffiliatePortalSession(req: Request, res: Response, next: NextFunction): Promise<void> {
+  if (req.signedCookies?.probet_affiliate_portal_account !== req.probetAccountId) {
+    if (req.probetSessionHash) {
+      await db.delete(accountSessions).where(eq(accountSessions.tokenHash, req.probetSessionHash));
+    }
+    clearSessionCookie(res);
+    res.clearCookie("probet_affiliate_portal_account", {
+      signed: true,
+      httpOnly: true,
+      sameSite: "lax",
+      secure: req.secure || req.get("x-forwarded-proto") === "https",
+      path: "/",
+    });
+    res.status(401).json({ error: "Sign in with the affiliate password issued by the main administrator." });
     return;
   }
-  const row = await ensurePendingAccessRequest(req.probetAccountId!);
-  res.json(GetReferralPortalAccessResponse.parse(accessResponse(row)));
-});
+  next();
+}
 
-router.post("/portal/access-request", requireAccount, async (req, res): Promise<void> => {
-  const input = RequestReferralPortalAccessBody.safeParse(req.body);
+router.post("/portal/signin", signInLimit, async (req, res): Promise<void> => {
+  const input = SignInAffiliatePortalBody.safeParse(req.body);
   if (!input.success) {
-    res.status(400).json({ error: "Could not create a referral access request." });
+    res.status(400).json({ error: "Enter your affiliate email and password." });
     return;
   }
 
-  const accountId = req.probetAccountId!;
-  if (req.probetAccountRole === "admin") {
-    res.json(RequestReferralPortalAccessResponse.parse({
-      status: "approved",
-      requestedRole: "admin",
-      requestedAt: null,
-      reviewedAt: null,
-    }));
-    return;
-  }
-  const [current] = await db.select().from(referralPortalAccess)
-    .where(eq(referralPortalAccess.accountId, accountId))
+  const email = input.data.email.trim().toLowerCase();
+  const [account] = await db.select().from(accounts)
+    .where(eq(accounts.email, email))
     .limit(1);
-  if (current?.status === "approved" || current?.status === "pending") {
-    res.json(RequestReferralPortalAccessResponse.parse(accessResponse(current)));
+  let allowed = false;
+
+  if (account?.role === "admin") {
+    allowed = await verifyPassword(input.data.password, account.passwordHash);
+  } else if (account) {
+    const [access] = await db.select({
+      status: referralPortalAccess.status,
+      portalPasswordHash: referralPortalAccess.portalPasswordHash,
+    }).from(referralPortalAccess)
+      .where(eq(referralPortalAccess.accountId, account.id))
+      .limit(1);
+    if (access?.status === "approved" && access.portalPasswordHash) {
+      allowed = await verifyPassword(input.data.password, access.portalPasswordHash);
+    } else {
+      await hashPassword(input.data.password);
+    }
+  } else {
+    await hashPassword(input.data.password);
+  }
+
+  if (!account || !allowed) {
+    res.status(401).json({ error: "Affiliate sign-in failed. Check your credentials or ask the main admin to register you." });
     return;
   }
 
-  const [row] = await db.insert(referralPortalAccess).values({
-    accountId,
-    requestedRole: "referee",
-    status: "pending",
-  }).onConflictDoUpdate({
-    target: referralPortalAccess.accountId,
-    set: {
-      requestedRole: "referee",
-      status: "pending",
-      requestedAt: new Date(),
-      reviewedAt: null,
-      reviewedByAccountId: null,
-    },
-  }).returning();
-  res.json(RequestReferralPortalAccessResponse.parse(accessResponse(row)));
+  const { token, session } = createSessionRecord(account.id);
+  await db.insert(accountSessions).values(session);
+  setSessionCookie(req, res, token);
+  res.cookie("probet_affiliate_portal_account", account.id, {
+    signed: true,
+    httpOnly: true,
+    sameSite: "lax",
+    secure: req.secure || req.get("x-forwarded-proto") === "https",
+    maxAge: 365 * 24 * 60 * 60 * 1000,
+    path: "/",
+  });
+  res.json(SignInAffiliatePortalResponse.parse({ account: publicAccount(account) }));
 });
 
 async function ensureReferralCode(accountId: string): Promise<string | null> {
@@ -144,7 +146,7 @@ async function ensureReferralCode(accountId: string): Promise<string | null> {
   return latest?.referralCode ?? null;
 }
 
-router.get("/portal/referral-dashboard", requireAccount, async (req, res): Promise<void> => {
+router.get("/portal/referral-dashboard", requireAccount, requireAffiliatePortalSession, async (req, res): Promise<void> => {
   const accountId = req.probetAccountId!;
   const [viewerAccess] = req.probetAccountRole === "admin" ? [] : await db.select().from(referralPortalAccess)
     .where(eq(referralPortalAccess.accountId, accountId))
@@ -198,6 +200,7 @@ router.get("/portal/referral-dashboard", requireAccount, async (req, res): Promi
     : [];
   const accountById = new Map(accountRows.map((row) => [row.id, row]));
   const referralIds = referralRows.map((row) => row.id);
+  const accessCheckedAt = new Date();
   const referredOwners = [...new Set(referralRows.map((row) => `account:${row.referredAccountId}`))];
   const currentPurchaseRows = referredOwners.length
     ? await db.select({
@@ -249,11 +252,19 @@ router.get("/portal/referral-dashboard", requireAccount, async (req, res): Promi
       .flatMap((purchase) => {
         const pkg = packageById.get(purchase.packageId);
         if (!pkg || pkg.isSample || pkg.priceCents <= 0) return [];
+        const expiry = tipAccessExpiresAt(purchase.purchasedAt, pkg.id);
         return [{
           packageId: pkg.id,
           packageTitle: pkg.title,
           diamonds: Math.round(pkg.priceCents / 100),
           purchasedAt: purchase.purchasedAt.toISOString(),
+          status: hasActiveTipAccess(
+            { createdAt: purchase.purchasedAt, packageId: pkg.id },
+            pkg.priceCents,
+            accessCheckedAt,
+            pkg.id,
+          ) ? "active" as const : "inactive" as const,
+          expiresAt: expiry.toISOString(),
         }];
       });
     const sales = commissionsByReferral.get(row.id) ?? [];
@@ -272,10 +283,11 @@ router.get("/portal/referral-dashboard", requireAccount, async (req, res): Promi
       referredUsername: referred?.username ?? "Unknown",
       referredFullName: referred?.fullName ?? "Unknown",
       joinedAt: row.createdAt.toISOString(),
+      packageStatus: packagePurchases.some((purchase) => purchase.status === "active") ? "active" as const : "inactive" as const,
       purchasedPackages: packagePurchases,
       diamondsSpent,
       diamondsEarned,
-      purchased: Boolean(row.rewardedAt || sales.length || packagePurchases.length),
+      purchased: packagePurchases.some((purchase) => purchase.status === "active"),
       legacyCommission: row.rewardedAt ? {
         referralId: row.id,
         referrerUsername: referrer?.username ?? "Unknown",
