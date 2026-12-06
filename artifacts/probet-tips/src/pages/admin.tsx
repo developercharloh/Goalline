@@ -69,7 +69,7 @@ const matchEditorSchema = z.object({
 const packageEditorSchema = z.object({
   totalOdds: decimalInput,
   stakeLevel: z.enum(["medium", "high"]),
-  matches: z.array(matchEditorSchema).min(1, "Add at least one complete match."),
+  matches: z.array(matchEditorSchema),
 });
 
 type PackageEditorValues = z.infer<typeof packageEditorSchema>;
@@ -247,7 +247,9 @@ function PackageEditor({ pkg, liveScores }: { pkg: AdminTipPackage; liveScores: 
           stakeLevel: saved.stakeLevel,
           matches: saved.matches.map(toEditorMatch),
         });
-        setFormMessage("Package matches saved.");
+        setFormMessage(saved.matches.length
+          ? "Package matches saved."
+          : "All matches removed. Users will see that no games are available.");
       },
       onError: (error: unknown) => setFormMessage(adminErrMsg(error)),
     });
@@ -361,7 +363,7 @@ function PackageEditor({ pkg, liveScores }: { pkg: AdminTipPackage; liveScores: 
         <p className="rounded-xl border border-gold/25 bg-gold/5 p-3 text-xs text-muted-foreground" data-testid={`text-stake-disclaimer-${pkg.id}`}>
           Disclaimer shown to users: Stake {form.watch("stakeLevel")}.
         </p>
-        {formMessage && <p className={`text-sm ${formMessage === "Package matches saved." ? "text-win" : "text-loss"}`} role="status" data-testid={`package-save-status-${pkg.id}`}>{formMessage}</p>}
+        {formMessage && <p className={`text-sm ${update.error ? "text-loss" : "text-win"}`} role="status" data-testid={`package-save-status-${pkg.id}`}>{formMessage}</p>}
         <button disabled={update.isPending} className="btn-blue rounded-xl py-3 font-bold disabled:opacity-60" data-testid={`button-save-package-${pkg.id}`}>
           {update.isPending ? "Saving…" : "Save match details"}
         </button>

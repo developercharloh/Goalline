@@ -361,7 +361,6 @@ export const updateAdminTipPackageBodyMatchesItemOddsMultipleOf = 0.01;
 
 
 
-
 export const UpdateAdminTipPackageBody = zod.object({
   "totalOdds": zod.number().min(1).max(updateAdminTipPackageBodyTotalOddsMax).multipleOf(updateAdminTipPackageBodyTotalOddsMultipleOf),
   "stakeLevel": zod.enum(['medium', 'high']),
@@ -373,7 +372,7 @@ export const UpdateAdminTipPackageBody = zod.object({
   "awayTeam": zod.string().min(1).max(updateAdminTipPackageBodyMatchesItemAwayTeamMax),
   "selection": zod.string().min(1).max(updateAdminTipPackageBodyMatchesItemSelectionMax),
   "odds": zod.number().min(updateAdminTipPackageBodyMatchesItemOddsMin).max(updateAdminTipPackageBodyMatchesItemOddsMax).multipleOf(updateAdminTipPackageBodyMatchesItemOddsMultipleOf)
-})).min(1)
+}))
 })
 
 

@@ -771,7 +771,6 @@ components:
         stakeLevel: { type: string, enum: [medium, high] }
         matches:
           type: array
-          minItems: 1
           items: { $ref: "#/components/schemas/MatchInput" }
     FixtureConfigureInput:
       type: object

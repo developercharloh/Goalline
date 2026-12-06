@@ -609,7 +609,7 @@ router.patch("/admin/tip-packages/:id", async (req, res): Promise<void> => {
   const params = UpdateAdminTipPackageParams.safeParse(req.params);
   const input = UpdateAdminTipPackageBody.safeParse(req.body);
   if (!params.success || !input.success) {
-    res.status(400).json({ error: "Enter total odds, a stake level, and at least one complete match." });
+    res.status(400).json({ error: "Enter valid total odds, a stake level, and complete match details." });
     return;
   }
   if (!vipTipPackageIds.includes(params.data.id)) {

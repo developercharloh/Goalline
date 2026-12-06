@@ -53,11 +53,17 @@ export function TipCard({ pkg, compact = false }: { pkg: TipPackage; compact?: b
         </p>
       )}
 
+      {hasAccess && compact && pkg.matches.length === 0 && (
+        <p className="mt-3 rounded-xl border border-border bg-background/40 p-3 text-sm text-muted-foreground" data-testid={`status-no-games-compact-${pkg.id}`}>
+          No games are available for this package right now.
+        </p>
+      )}
+
       {hasAccess && !compact && (
         <div className="mt-4 space-y-3">
           {pkg.matches.length === 0 && (
             <p className="rounded-xl border border-border bg-background/40 p-4 text-sm text-muted-foreground" data-testid={`status-no-tips-yet-${pkg.id}`}>
-              No tips have been posted yet.
+              No games are available for this package right now.
             </p>
           )}
           {pkg.matches.map((match, index) => (

@@ -10,7 +10,13 @@ import { errMsg, money } from "@/lib/probet";
 import { REFERRAL_PORTAL_URL } from "@/lib/portal-host";
 
 export function DashboardView({ guest = false, name }: { guest?: boolean; name?: string }) {
-  const { data, isLoading, error, refetch } = useGetDashboard();
+  const { data, isLoading, error, refetch } = useGetDashboard({
+    query: {
+      refetchInterval: 15_000,
+      refetchOnWindowFocus: true,
+      refetchOnMount: "always",
+    },
+  });
   const [topup, setTopup] = useState(false);
   const displayName = guest ? "Champion" : name || "Champion";
   const authAvailable = true;

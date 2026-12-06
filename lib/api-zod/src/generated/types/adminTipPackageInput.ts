@@ -15,6 +15,5 @@ export interface AdminTipPackageInput {
      */
   totalOdds: number;
   stakeLevel: AdminTipPackageInputStakeLevel;
-  /** @minItems 1 */
   matches: MatchInput[];
 }
