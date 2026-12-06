@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, Redirect } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { useFieldArray, useForm } from "react-hook-form";
@@ -275,10 +275,10 @@ function PackageEditor({ pkg, liveScores }: { pkg: AdminTipPackage; liveScores: 
               className="flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-xs font-bold hover:bg-secondary"
               data-testid={`button-add-match-${pkg.id}`}
             >
-              <Plus className="h-4 w-4" />Add match
+              <Plus className="h-4 w-4" />Add match manually
             </button>
           </div>
-          {matches.fields.length === 0 && <p className="rounded-xl bg-background/40 p-3 text-sm text-muted-foreground">Add the first match to this package.</p>}
+          {matches.fields.length === 0 && <p className="rounded-xl bg-background/40 p-3 text-sm text-muted-foreground">No matches saved. Tap “Add match manually” to enter the date, teams, prediction, and odds. This works even when fixture suggestions are unavailable.</p>}
           {matches.fields.map((field, index) => {
             const errors = form.formState.errors.matches?.[index];
             const savedMatchId = form.watch(`matches.${index}.id`);
@@ -389,6 +389,11 @@ function PackageManager() {
   );
   const [editingId, setEditingId] = useState<string | null>(null);
   const editor = packages.data?.find((pkg) => pkg.id === editingId) ?? null;
+  const editorRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!editingId || !editor) return;
+    editorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [editingId, editor]);
   if (packages.isLoading) return <div className="grid gap-4 md:grid-cols-2"><Sk className="h-64" /><Sk className="h-64" /></div>;
   if (packages.error) return <ErrorCard message={adminErrMsg(packages.error)} onRetry={() => packages.refetch()} />;
 
@@ -414,12 +419,11 @@ function PackageManager() {
           {liveScores.isFetching ? "Refreshing…" : "Refresh scores"}
         </button>
       </section>
-      <AdminFixtureConfigurator packages={packages.data ?? []} />
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.9fr)]">
       <section className="glass rounded-3xl p-5 md:p-6">
         <div className="mb-4">
           <h2 className="font-display text-xl font-extrabold">VIP packages</h2>
-          <p className="mt-1 text-xs text-muted-foreground">These are the only packages available to users.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Choose Edit matches to enter or change fixtures manually. Manual entry works without a fixture API.</p>
         </div>
         <div className="grid gap-3">
           {(packages.data ?? []).map((pkg) => (
@@ -430,8 +434,8 @@ function PackageManager() {
                     <p className="mt-1 inline-flex flex-wrap items-center gap-1 text-xs text-muted-foreground"><span aria-hidden="true">💎</span>{packagePrice(pkg.priceDiamonds)} · KES {new Intl.NumberFormat("en-KE", { maximumFractionDigits: 0 }).format(pkg.price)} · {pkg.durationDays} days · {pkg.matchCount} matches added</p>
                    {pkg.bestValue && <span className="mt-1 inline-block rounded-full bg-gold/10 px-2 py-0.5 text-[10px] font-extrabold text-gold">Best value</span>}
                 </div>
-                <button type="button" onClick={() => setEditingId(pkg.id)} className="shrink-0 rounded-lg border border-border px-3 py-2 text-xs font-bold hover:bg-secondary" data-testid={`button-edit-package-${pkg.id}`}>
-                  {editingId === pkg.id ? "Editing" : "Edit matches"}
+                 <button type="button" onClick={() => setEditingId((current) => current === pkg.id ? null : pkg.id)} className="shrink-0 rounded-lg border border-border px-3 py-2 text-xs font-bold hover:bg-secondary" data-testid={`button-edit-package-${pkg.id}`}>
+                   {editingId === pkg.id ? "Close editor" : "Edit / add matches"}
                 </button>
               </div>
             </article>
@@ -439,16 +443,17 @@ function PackageManager() {
           {(packages.data ?? []).length === 0 && <p className="rounded-xl bg-background/40 p-4 text-sm text-muted-foreground">The VIP package list is unavailable.</p>}
         </div>
       </section>
-      <section className="glass rounded-3xl p-5 md:p-6">
+      <section ref={editorRef} className="glass scroll-mt-20 rounded-3xl p-5 md:p-6">
         {editor ? (
           <PackageEditor key={editor.id} pkg={editor} liveScores={scoreById} />
         ) : (
           <div className="grid min-h-72 place-items-center text-center">
-            <div><Gem className="mx-auto h-10 w-10 text-primary" /><h2 className="mt-3 font-display text-xl font-extrabold">Choose a package</h2><p className="mt-1 max-w-sm text-sm text-muted-foreground">Add fixtures, enter the total odds, and select a stake level.</p></div>
+            <div><Gem className="mx-auto h-10 w-10 text-primary" /><h2 className="mt-3 font-display text-xl font-extrabold">Choose a package</h2><p className="mt-1 max-w-sm text-sm text-muted-foreground">Tap “Edit / add matches” on a package to open the manual match form.</p></div>
           </div>
         )}
       </section>
       </div>
+      <AdminFixtureConfigurator packages={packages.data ?? []} />
     </>
   );
 }
