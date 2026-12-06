@@ -50,7 +50,7 @@ export function WalletPage({ accountLinkContent }: { accountLinkContent?: ReactN
         <div className="mb-4 flex items-center justify-between gap-3">
           <div>
             <h2 id="wallet-activity-title" className="font-display text-xl font-extrabold">Wallet activity</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Deposits and purchases stay with your account.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Deposits, purchases, and admin balance adjustments are listed here.</p>
           </div>
         </div>
         {history.isLoading ? <Sk className="h-20" />
@@ -63,7 +63,7 @@ export function WalletPage({ accountLinkContent }: { accountLinkContent?: ReactN
                       <p className="truncate text-sm font-semibold">{item.title}</p>
                       <p className="mt-0.5 text-xs text-muted-foreground">{fmtDate(item.createdAt)}</p>
                     </div>
-                    <span className={`shrink-0 text-sm font-bold ${item.type === "topup" ? "text-win" : "text-foreground"}`}>
+                    <span className={`shrink-0 text-sm font-bold ${item.type === "topup" || (item.type === "admin_adjustment" && item.amount > 0) ? "text-win" : item.type === "admin_adjustment" ? "text-loss" : "text-foreground"}`}>
                       {item.amount === 0 ? "" : item.amount > 0 ? "+" : "−"}{money(Math.abs(item.amount))}
                     </span>
                   </li>

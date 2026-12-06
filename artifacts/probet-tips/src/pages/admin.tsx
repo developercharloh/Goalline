@@ -27,6 +27,7 @@ import { AppShell, ErrorCard, PageHeader, Sk } from "@/components/app-shell";
 import AdminSupportInbox from "@/pages/admin-support";
 import AdminReferralAccess from "@/pages/admin-referral-access";
 import AdminAffiliateCommissions from "@/pages/admin-affiliate-commissions";
+import { AdminUserWalletAdjustmentsPanel } from "@/pages/admin-user-wallet-adjustments";
 import { Form } from "@/components/ui/form";
 import { adminErrMsg } from "@/lib/probet";
 import { AdminFixtureConfigurator } from "@/pages/admin-fixture-configurator";
@@ -523,15 +524,20 @@ function UserManager() {
       </section>
       <section className="glass rounded-3xl p-5 md:p-6">
         {editing ? (
-          <form key={editing.id} onSubmit={submit} className="grid gap-4" data-testid="form-admin-user">
-            <div className="flex items-center gap-2"><Users className="h-5 w-5 text-primary" /><div><h2 className="font-display text-xl font-extrabold">Edit profile</h2><p className="text-xs text-muted-foreground">{editing.email}</p></div></div>
-            <label className="grid gap-1.5 text-sm font-semibold">Username<input name="username" defaultValue={editing.username} required minLength={3} maxLength={24} pattern="[A-Za-z0-9_]+" className="rounded-xl border border-border bg-background/70 px-3 py-3 outline-none focus:border-primary" data-testid="input-admin-username" /></label>
-            <label className="grid gap-1.5 text-sm font-semibold">Full name<input name="fullName" defaultValue={editing.fullName} required minLength={2} maxLength={100} className="rounded-xl border border-border bg-background/70 px-3 py-3 outline-none focus:border-primary" data-testid="input-admin-full-name" /></label>
-            <label className="grid gap-1.5 text-sm font-semibold">Phone number<input name="phone" type="tel" defaultValue={editing.phone} required minLength={7} maxLength={24} className="rounded-xl border border-border bg-background/70 px-3 py-3 outline-none focus:border-primary" data-testid="input-admin-phone" /></label>
-            <label className="grid gap-1.5 text-sm font-semibold">Country<input name="country" defaultValue={editing.country} required minLength={2} maxLength={80} className="rounded-xl border border-border bg-background/70 px-3 py-3 outline-none focus:border-primary" data-testid="input-admin-country" /></label>
-            {saveMessage && <p className={`text-sm ${saveMessage === "Profile updated." ? "text-win" : "text-loss"}`} role="status">{saveMessage}</p>}
-            <button disabled={update.isPending} className="btn-blue rounded-xl py-3 font-bold disabled:opacity-60" data-testid="button-save-admin-user">{update.isPending ? "Saving…" : "Save profile"}</button>
-          </form>
+          <div className="grid gap-5">
+            <form key={editing.id} onSubmit={submit} className="grid gap-4" data-testid="form-admin-user">
+              <div className="flex items-center gap-2"><Users className="h-5 w-5 text-primary" /><div><h2 className="font-display text-xl font-extrabold">Edit profile</h2><p className="text-xs text-muted-foreground">{editing.email}</p></div></div>
+              <label className="grid gap-1.5 text-sm font-semibold">Username<input name="username" defaultValue={editing.username} required minLength={3} maxLength={24} pattern="[A-Za-z0-9_]+" className="rounded-xl border border-border bg-background/70 px-3 py-3 outline-none focus:border-primary" data-testid="input-admin-username" /></label>
+              <label className="grid gap-1.5 text-sm font-semibold">Full name<input name="fullName" defaultValue={editing.fullName} required minLength={2} maxLength={100} className="rounded-xl border border-border bg-background/70 px-3 py-3 outline-none focus:border-primary" data-testid="input-admin-full-name" /></label>
+              <label className="grid gap-1.5 text-sm font-semibold">Phone number<input name="phone" type="tel" defaultValue={editing.phone} required minLength={7} maxLength={24} className="rounded-xl border border-border bg-background/70 px-3 py-3 outline-none focus:border-primary" data-testid="input-admin-phone" /></label>
+              <label className="grid gap-1.5 text-sm font-semibold">Country<input name="country" defaultValue={editing.country} required minLength={2} maxLength={80} className="rounded-xl border border-border bg-background/70 px-3 py-3 outline-none focus:border-primary" data-testid="input-admin-country" /></label>
+              {saveMessage && <p className={`text-sm ${saveMessage === "Profile updated." ? "text-win" : "text-loss"}`} role="status">{saveMessage}</p>}
+              <button disabled={update.isPending} className="btn-blue rounded-xl py-3 font-bold disabled:opacity-60" data-testid="button-save-admin-user">{update.isPending ? "Saving…" : "Save profile"}</button>
+            </form>
+            {editing.role === "user"
+              ? <AdminUserWalletAdjustmentsPanel key={editing.id} user={editing} />
+              : <p className="rounded-xl border border-border bg-background/35 p-4 text-sm text-muted-foreground">Admin account wallets cannot be adjusted from user profiles.</p>}
+          </div>
         ) : (
           <div className="grid min-h-64 place-items-center text-center">
             <div><Users className="mx-auto h-10 w-10 text-primary" /><h2 className="font-display text-xl font-extrabold mt-3">Select a profile</h2><p className="mt-1 max-w-sm text-sm text-muted-foreground">Choose a user to review or update their profile details.</p></div>

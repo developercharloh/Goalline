@@ -142,6 +142,40 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AdminUser" }
+  /admin/users/{id}/wallet-adjustments:
+    get:
+      operationId: getAdminUserWalletAdjustments
+      tags: [admin]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Current KES wallet balance and audited admin adjustments
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminUserWalletAdjustments" }
+    post:
+      operationId: createAdminUserWalletAdjustment
+      tags: [admin]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminUserWalletAdjustmentInput" }
+      responses:
+        "201":
+          description: Wallet balance adjusted and recorded in user activity
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminUserWalletAdjustmentResult" }
   /admin/tip-packages:
     get:
       operationId: getAdminTipPackages
@@ -742,6 +776,42 @@ components:
         role: { type: string, enum: [user, admin] }
         createdAt: { type: string, format: date-time }
         legacyLinked: { type: boolean }
+    AdminUserWalletAdjustmentInput:
+      type: object
+      required: [direction, amount, reason]
+      properties:
+        direction: { type: string, enum: [credit, debit] }
+        amount: { type: number, minimum: 0.01, maximum: 10000000, multipleOf: 0.01 }
+        reason: { type: string, minLength: 3, maxLength: 200 }
+    AdminUserWalletAdjustment:
+      type: object
+      required: [id, accountId, direction, amount, reason, createdByAdminAccountId, createdByAdminUsername, createdByAdminFullName, createdAt]
+      properties:
+        id: { type: string }
+        accountId: { type: string, format: uuid }
+        direction: { type: string, enum: [credit, debit] }
+        amount: { type: number, minimum: 0.01 }
+        reason: { type: string }
+        createdByAdminAccountId: { type: string, format: uuid }
+        createdByAdminUsername: { type: string }
+        createdByAdminFullName: { type: string }
+        createdAt: { type: string, format: date-time }
+    AdminUserWalletAdjustments:
+      type: object
+      required: [accountId, balance, currency, adjustments]
+      properties:
+        accountId: { type: string, format: uuid }
+        balance: { type: number, minimum: 0 }
+        currency: { type: string, enum: [KES] }
+        adjustments:
+          type: array
+          items: { $ref: "#/components/schemas/AdminUserWalletAdjustment" }
+    AdminUserWalletAdjustmentResult:
+      type: object
+      required: [walletBalance, adjustment]
+      properties:
+        walletBalance: { type: number, minimum: 0 }
+        adjustment: { $ref: "#/components/schemas/AdminUserWalletAdjustment" }
     AdminTipPackage:
       type: object
       required: [id, title, description, price, priceDiamonds, durationDays, bestValue, status, isSample, matches, matchCount, totalOdds, stakeLevel, createdAt, updatedAt]
@@ -1070,7 +1140,7 @@ components:
         id: { type: string }
         title: { type: string }
         amount: { type: number }
-        type: { type: string, enum: [topup, purchase, referral] }
+        type: { type: string, enum: [topup, purchase, referral, admin_adjustment] }
         createdAt: { type: string }
         isDemo: { type: boolean }
     Match:

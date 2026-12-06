@@ -36,6 +36,9 @@ import type {
   AdminTipPackage,
   AdminTipPackageInput,
   AdminUser,
+  AdminUserWalletAdjustmentInput,
+  AdminUserWalletAdjustmentResult,
+  AdminUserWalletAdjustments,
   AffiliatePayoutAdjustmentInput,
   AffiliatePayoutHistoryItem,
   AffiliatePayoutRequestInput,
@@ -847,6 +850,184 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getUpdateAdminUserMutationOptions(options), queryClient);
+    }
+
+export const getGetAdminUserWalletAdjustmentsUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/users/${id}/wallet-adjustments`
+}
+
+export const getAdminUserWalletAdjustments = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<AdminUserWalletAdjustments> => {
+
+  return customFetch<AdminUserWalletAdjustments>(getGetAdminUserWalletAdjustmentsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminUserWalletAdjustmentsQueryKey = (id: string,) => {
+    return [
+    `/api/admin/users/${id}/wallet-adjustments`
+    ] as const;
+    }
+
+
+export const getGetAdminUserWalletAdjustmentsQueryOptions = <TData = Awaited<ReturnType<typeof getAdminUserWalletAdjustments>>, TError = ErrorType<unknown>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminUserWalletAdjustments>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminUserWalletAdjustmentsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminUserWalletAdjustments>>> = ({ signal }) => getAdminUserWalletAdjustments(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminUserWalletAdjustments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAdminUserWalletAdjustmentsQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminUserWalletAdjustments>>>
+export type GetAdminUserWalletAdjustmentsQueryError = ErrorType<unknown>
+
+
+export function useGetAdminUserWalletAdjustments<TData = Awaited<ReturnType<typeof getAdminUserWalletAdjustments>>, TError = ErrorType<unknown>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminUserWalletAdjustments>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminUserWalletAdjustments>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminUserWalletAdjustments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminUserWalletAdjustments<TData = Awaited<ReturnType<typeof getAdminUserWalletAdjustments>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminUserWalletAdjustments>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminUserWalletAdjustments>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminUserWalletAdjustments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAdminUserWalletAdjustments<TData = Awaited<ReturnType<typeof getAdminUserWalletAdjustments>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminUserWalletAdjustments>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetAdminUserWalletAdjustments<TData = Awaited<ReturnType<typeof getAdminUserWalletAdjustments>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminUserWalletAdjustments>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAdminUserWalletAdjustmentsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateAdminUserWalletAdjustmentUrl = (id: string,) => {
+
+
+
+
+  return `/api/admin/users/${id}/wallet-adjustments`
+}
+
+export const createAdminUserWalletAdjustment = async (id: string,
+    adminUserWalletAdjustmentInput: AdminUserWalletAdjustmentInput, options?: Parameters<typeof customFetch>[1]): Promise<AdminUserWalletAdjustmentResult> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AdminUserWalletAdjustmentResult>(getCreateAdminUserWalletAdjustmentUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(adminUserWalletAdjustmentInput)
+  }
+);}
+
+
+
+
+
+export const getCreateAdminUserWalletAdjustmentMutationKey = () => ['createAdminUserWalletAdjustment'] as const;
+
+export const getCreateAdminUserWalletAdjustmentMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAdminUserWalletAdjustment>>, TError,CreateAdminUserWalletAdjustmentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createAdminUserWalletAdjustment>>, TError,CreateAdminUserWalletAdjustmentMutationVariables, TContext> => {
+
+const mutationKey = getCreateAdminUserWalletAdjustmentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createAdminUserWalletAdjustment>>, CreateAdminUserWalletAdjustmentMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createAdminUserWalletAdjustment(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateAdminUserWalletAdjustmentMutationResult = NonNullable<Awaited<ReturnType<typeof createAdminUserWalletAdjustment>>>
+    export type CreateAdminUserWalletAdjustmentMutationBody = BodyType<AdminUserWalletAdjustmentInput>
+    export type CreateAdminUserWalletAdjustmentMutationError = ErrorType<unknown>
+    export type CreateAdminUserWalletAdjustmentMutationVariables = {id: string;data: BodyType<AdminUserWalletAdjustmentInput>}
+
+    export const useCreateAdminUserWalletAdjustment = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAdminUserWalletAdjustment>>, TError,CreateAdminUserWalletAdjustmentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createAdminUserWalletAdjustment>>,
+        TError,
+        CreateAdminUserWalletAdjustmentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateAdminUserWalletAdjustmentMutationOptions(options), queryClient);
     }
 
 export const getGetAdminTipPackagesUrl = () => {

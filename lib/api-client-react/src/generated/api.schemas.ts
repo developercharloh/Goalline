@@ -176,6 +176,70 @@ export interface AdminUser {
   legacyLinked: boolean;
 }
 
+export type AdminUserWalletAdjustmentInputDirection = typeof AdminUserWalletAdjustmentInputDirection[keyof typeof AdminUserWalletAdjustmentInputDirection];
+
+
+export const AdminUserWalletAdjustmentInputDirection = {
+  credit: 'credit',
+  debit: 'debit',
+} as const;
+
+export interface AdminUserWalletAdjustmentInput {
+  direction: AdminUserWalletAdjustmentInputDirection;
+  /**
+     * @minimum 0.01
+     * @maximum 10000000
+     */
+  amount: number;
+  /**
+     * @minLength 3
+     * @maxLength 200
+     */
+  reason: string;
+}
+
+export type AdminUserWalletAdjustmentDirection = typeof AdminUserWalletAdjustmentDirection[keyof typeof AdminUserWalletAdjustmentDirection];
+
+
+export const AdminUserWalletAdjustmentDirection = {
+  credit: 'credit',
+  debit: 'debit',
+} as const;
+
+export interface AdminUserWalletAdjustment {
+  id: string;
+  accountId: string;
+  direction: AdminUserWalletAdjustmentDirection;
+  /** @minimum 0.01 */
+  amount: number;
+  reason: string;
+  createdByAdminAccountId: string;
+  createdByAdminUsername: string;
+  createdByAdminFullName: string;
+  createdAt: string;
+}
+
+export type AdminUserWalletAdjustmentsCurrency = typeof AdminUserWalletAdjustmentsCurrency[keyof typeof AdminUserWalletAdjustmentsCurrency];
+
+
+export const AdminUserWalletAdjustmentsCurrency = {
+  KES: 'KES',
+} as const;
+
+export interface AdminUserWalletAdjustments {
+  accountId: string;
+  /** @minimum 0 */
+  balance: number;
+  currency: AdminUserWalletAdjustmentsCurrency;
+  adjustments: AdminUserWalletAdjustment[];
+}
+
+export interface AdminUserWalletAdjustmentResult {
+  /** @minimum 0 */
+  walletBalance: number;
+  adjustment: AdminUserWalletAdjustment;
+}
+
 export type AdminTipPackageStatus = typeof AdminTipPackageStatus[keyof typeof AdminTipPackageStatus];
 
 
@@ -802,6 +866,7 @@ export const TransactionType = {
   topup: 'topup',
   purchase: 'purchase',
   referral: 'referral',
+  admin_adjustment: 'admin_adjustment',
 } as const;
 
 export interface Transaction {

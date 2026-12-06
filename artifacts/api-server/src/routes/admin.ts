@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
-import { and, desc, eq, ilike, inArray, or } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { rateLimit } from "express-rate-limit";
-import { accounts, db, referralPortalAccess, supportMessages, tipEntries, tipPackages } from "@workspace/db";
+import { accounts, adminUserWalletAdjustments, db, referralPortalAccess, supportMessages, tipEntries, tipPackages, transactions, wallets } from "@workspace/db";
 import {
   ConfigureAdminFixturesBody,
   ConfigureAdminFixturesResponse,
@@ -17,6 +17,11 @@ import {
   UpdateAdminUserBody,
   UpdateAdminUserParams,
   UpdateAdminUserResponse,
+  GetAdminUserWalletAdjustmentsParams,
+  GetAdminUserWalletAdjustmentsResponse,
+  CreateAdminUserWalletAdjustmentBody,
+  CreateAdminUserWalletAdjustmentParams,
+  CreateAdminUserWalletAdjustmentResponse,
   GetAdminLiveScoresResponse,
   GetAdminSupportConversationsResponse,
   GetAdminSupportMessagesParams,
@@ -37,6 +42,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { hashPassword, publicAccount } from "../lib/account-session.js";
 import { ensureTipCatalogSeed, vipPackageMetadata, vipTipPackageIds } from "../lib/tip-catalog.js";
 import { requireAdmin } from "../lib/admin-access.js";
+import { calculateWalletAdjustmentBalance } from "../lib/user-wallet-adjustments.js";
 import { configureUpcomingFixtures, FixtureProviderError, getFootballDataLiveScores, type FootballDataLiveScore } from "../lib/football-data.js";
 import { configureOpenLigaDbFixtures, getOpenLigaDbLiveScores, type FixtureDateFilter, type MatchScoreTarget, type MatchScoreUpdate } from "../lib/openligadb.js";
 
@@ -469,6 +475,154 @@ router.patch("/admin/users/:id", async (req, res): Promise<void> => {
     }
     throw error;
   }
+});
+
+router.get("/admin/users/:id/wallet-adjustments", async (req, res): Promise<void> => {
+  const params = GetAdminUserWalletAdjustmentsParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Choose a valid user account." });
+    return;
+  }
+  const [account] = await db.select({ id: accounts.id, role: accounts.role })
+    .from(accounts).where(eq(accounts.id, params.data.id)).limit(1);
+  if (!account || account.role !== "user") {
+    res.status(404).json({ error: "User account not found." });
+    return;
+  }
+
+  const owner = `account:${account.id}`;
+  const [[wallet], rows] = await Promise.all([
+    db.select({ balanceCents: wallets.balanceCents })
+      .from(wallets).where(eq(wallets.owner, owner)).limit(1),
+    db.select({
+      id: adminUserWalletAdjustments.id,
+      accountId: adminUserWalletAdjustments.accountId,
+      direction: adminUserWalletAdjustments.direction,
+      amountCents: adminUserWalletAdjustments.amountCents,
+      reason: adminUserWalletAdjustments.reason,
+      createdByAdminAccountId: adminUserWalletAdjustments.createdByAdminAccountId,
+      createdByAdminUsername: accounts.username,
+      createdByAdminFullName: accounts.fullName,
+      createdAt: adminUserWalletAdjustments.createdAt,
+    }).from(adminUserWalletAdjustments)
+      .innerJoin(accounts, eq(adminUserWalletAdjustments.createdByAdminAccountId, accounts.id))
+      .where(eq(adminUserWalletAdjustments.accountId, account.id))
+      .orderBy(desc(adminUserWalletAdjustments.createdAt))
+      .limit(50),
+  ]);
+  res.json(GetAdminUserWalletAdjustmentsResponse.parse({
+    accountId: account.id,
+    balance: (wallet?.balanceCents ?? 0) / 100,
+    currency: "KES",
+    adjustments: rows.map((row) => ({
+      id: row.id,
+      accountId: row.accountId,
+      direction: row.direction,
+      amount: row.amountCents / 100,
+      reason: row.reason,
+      createdByAdminAccountId: row.createdByAdminAccountId,
+      createdByAdminUsername: row.createdByAdminUsername,
+      createdByAdminFullName: row.createdByAdminFullName,
+      createdAt: row.createdAt.toISOString(),
+    })),
+  }));
+});
+
+router.post("/admin/users/:id/wallet-adjustments", async (req, res): Promise<void> => {
+  const params = CreateAdminUserWalletAdjustmentParams.safeParse(req.params);
+  const input = CreateAdminUserWalletAdjustmentBody.safeParse(req.body);
+  const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+  if (!params.success || !input.success || reason.length < 3 || reason.length > 200) {
+    res.status(400).json({ error: "Enter a positive KES amount and a reason between 3 and 200 characters." });
+    return;
+  }
+  const amountCents = Math.round(input.data.amount * 100);
+  if (!Number.isSafeInteger(amountCents) || amountCents <= 0) {
+    res.status(400).json({ error: "Enter a valid amount in KES." });
+    return;
+  }
+
+  const result = await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT id FROM probet_accounts WHERE id = ${params.data.id} FOR UPDATE`);
+    const [account] = await tx.select({ id: accounts.id, role: accounts.role })
+      .from(accounts).where(eq(accounts.id, params.data.id)).limit(1);
+    if (!account || account.role !== "user") return { kind: "missing" as const };
+
+    const owner = `account:${account.id}`;
+    await tx.insert(wallets).values({ owner, balanceCents: 0, isDemo: false }).onConflictDoNothing();
+    await tx.execute(sql`SELECT owner FROM probet_wallets WHERE owner = ${owner} FOR UPDATE`);
+    const [wallet] = await tx.select({ balanceCents: wallets.balanceCents })
+      .from(wallets).where(eq(wallets.owner, owner)).limit(1);
+    if (!wallet) throw new Error("User wallet could not be found.");
+
+    const balance = calculateWalletAdjustmentBalance(
+      wallet.balanceCents,
+      input.data.direction,
+      amountCents,
+    );
+    if (balance.kind !== "updated") return balance;
+
+    const transactionId = randomUUID();
+    const adjustmentId = randomUUID();
+    const signedAmountCents = input.data.direction === "credit" ? amountCents : -amountCents;
+    const [transaction] = await tx.insert(transactions).values({
+      id: transactionId,
+      owner,
+      title: `Admin ${input.data.direction}: ${reason}`,
+      amountCents: signedAmountCents,
+      type: "admin_adjustment",
+    }).returning({ createdAt: transactions.createdAt });
+    const [adjustment] = await tx.insert(adminUserWalletAdjustments).values({
+      id: adjustmentId,
+      accountId: account.id,
+      transactionId,
+      direction: input.data.direction,
+      amountCents,
+      reason,
+      createdByAdminAccountId: req.probetAccountId!,
+    }).returning({ createdAt: adminUserWalletAdjustments.createdAt });
+    const [updatedWallet] = await tx.update(wallets)
+      .set({ balanceCents: balance.balanceCents })
+      .where(eq(wallets.owner, owner))
+      .returning({ balanceCents: wallets.balanceCents });
+    if (!updatedWallet) throw new Error("User wallet could not be updated.");
+
+    const [admin] = await tx.select({
+      id: accounts.id,
+      username: accounts.username,
+      fullName: accounts.fullName,
+    }).from(accounts).where(eq(accounts.id, req.probetAccountId!)).limit(1);
+    if (!admin) throw new Error("Administrator account could not be found.");
+    return {
+      kind: "updated" as const,
+      walletBalance: updatedWallet.balanceCents / 100,
+      adjustment: {
+        id: adjustmentId,
+        accountId: account.id,
+        direction: input.data.direction,
+        amount: amountCents / 100,
+        reason,
+        createdByAdminAccountId: admin.id,
+        createdByAdminUsername: admin.username,
+        createdByAdminFullName: admin.fullName,
+        createdAt: adjustment.createdAt.toISOString() || transaction.createdAt.toISOString(),
+      },
+    };
+  });
+
+  if (result.kind === "missing") {
+    res.status(404).json({ error: "User account not found." });
+    return;
+  }
+  if (result.kind === "insufficient") {
+    res.status(409).json({ error: `This user has only KES ${(result.balanceCents / 100).toFixed(2)} available to debit.` });
+    return;
+  }
+  if (result.kind === "overflow") {
+    res.status(400).json({ error: "The resulting wallet balance would exceed the supported limit." });
+    return;
+  }
+  res.status(201).json(CreateAdminUserWalletAdjustmentResponse.parse(result));
 });
 
 router.get("/admin/tip-packages", async (_req, res): Promise<void> => {

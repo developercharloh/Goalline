@@ -13,4 +13,5 @@ export const TransactionType = {
   topup: 'topup',
   purchase: 'purchase',
   referral: 'referral',
+  admin_adjustment: 'admin_adjustment',
 } as const;

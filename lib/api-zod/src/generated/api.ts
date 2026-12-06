@@ -235,6 +235,75 @@ export const UpdateAdminUserResponse = zod.object({
 })
 
 
+export const GetAdminUserWalletAdjustmentsParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const getAdminUserWalletAdjustmentsResponseBalanceMin = 0;
+
+export const getAdminUserWalletAdjustmentsResponseAdjustmentsItemAmountMin = 0.01;
+
+
+
+export const GetAdminUserWalletAdjustmentsResponse = zod.object({
+  "accountId": zod.string().uuid(),
+  "balance": zod.number().min(getAdminUserWalletAdjustmentsResponseBalanceMin),
+  "currency": zod.enum(['KES']),
+  "adjustments": zod.array(zod.object({
+  "id": zod.string(),
+  "accountId": zod.string().uuid(),
+  "direction": zod.enum(['credit', 'debit']),
+  "amount": zod.number().min(getAdminUserWalletAdjustmentsResponseAdjustmentsItemAmountMin),
+  "reason": zod.string(),
+  "createdByAdminAccountId": zod.string().uuid(),
+  "createdByAdminUsername": zod.string(),
+  "createdByAdminFullName": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+export const CreateAdminUserWalletAdjustmentParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const createAdminUserWalletAdjustmentBodyAmountMin = 0.01;
+export const createAdminUserWalletAdjustmentBodyAmountMax = 10000000;
+export const createAdminUserWalletAdjustmentBodyAmountMultipleOf = 0.01;
+
+export const createAdminUserWalletAdjustmentBodyReasonMin = 3;
+export const createAdminUserWalletAdjustmentBodyReasonMax = 200;
+
+
+
+export const CreateAdminUserWalletAdjustmentBody = zod.object({
+  "direction": zod.enum(['credit', 'debit']),
+  "amount": zod.number().min(createAdminUserWalletAdjustmentBodyAmountMin).max(createAdminUserWalletAdjustmentBodyAmountMax).multipleOf(createAdminUserWalletAdjustmentBodyAmountMultipleOf),
+  "reason": zod.string().min(createAdminUserWalletAdjustmentBodyReasonMin).max(createAdminUserWalletAdjustmentBodyReasonMax)
+})
+
+export const createAdminUserWalletAdjustmentResponseWalletBalanceMin = 0;
+
+export const createAdminUserWalletAdjustmentResponseAdjustmentAmountMin = 0.01;
+
+
+
+export const CreateAdminUserWalletAdjustmentResponse = zod.object({
+  "walletBalance": zod.number().min(createAdminUserWalletAdjustmentResponseWalletBalanceMin),
+  "adjustment": zod.object({
+  "id": zod.string(),
+  "accountId": zod.string().uuid(),
+  "direction": zod.enum(['credit', 'debit']),
+  "amount": zod.number().min(createAdminUserWalletAdjustmentResponseAdjustmentAmountMin),
+  "reason": zod.string(),
+  "createdByAdminAccountId": zod.string().uuid(),
+  "createdByAdminUsername": zod.string(),
+  "createdByAdminFullName": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+})
+
+
 
 export const getAdminTipPackagesResponseTotalOddsMax = 1000000000;
 
@@ -554,7 +623,7 @@ export const GetDashboardResponse = zod.object({
   "id": zod.string(),
   "title": zod.string(),
   "amount": zod.number(),
-  "type": zod.enum(['topup', 'purchase', 'referral']),
+  "type": zod.enum(['topup', 'purchase', 'referral', 'admin_adjustment']),
   "createdAt": zod.string(),
   "isDemo": zod.boolean()
 })),
@@ -577,7 +646,7 @@ export const GetTransactionsResponseItem = zod.object({
   "id": zod.string(),
   "title": zod.string(),
   "amount": zod.number(),
-  "type": zod.enum(['topup', 'purchase', 'referral']),
+  "type": zod.enum(['topup', 'purchase', 'referral', 'admin_adjustment']),
   "createdAt": zod.string(),
   "isDemo": zod.boolean()
 })
