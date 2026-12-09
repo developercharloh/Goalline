@@ -229,7 +229,7 @@ function ApprovedDashboard({ data }: { data: ReferralPortalDashboard }) {
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Your invite link</p>
             <h2 className="mt-1 font-display text-xl font-extrabold">Invite friends and earn Diamonds</h2>
             <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-              Daily VIP earns 10 Diamonds, Weekly VIP earns 25, and Monthly VIP earns 100 after a successful purchase.
+              Weekly VIP earns 25 Diamonds and Monthly VIP earns 100 after a successful purchase.
             </p>
           </div>
           {data.viewerRole === "admin" && (

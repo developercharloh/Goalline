@@ -3,14 +3,6 @@ import { db, tipPackages } from "@workspace/db";
 
 export const vipTipPackages = [
   {
-    id: "daily-vip",
-    title: "Daily VIP",
-    description: "VIP predictions for one day.",
-    price: 40,
-    durationDays: 1,
-    bestValue: false,
-  },
-  {
     id: "weekly-premium-vip",
     title: "Weekly VIP",
     description: "Seven days of VIP predictions. Best value.",

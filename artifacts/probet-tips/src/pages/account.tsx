@@ -110,7 +110,7 @@ export default function AccountPage() {
                <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/20 bg-gold/10 px-2.5 py-1 text-xs font-extrabold text-gold"><span aria-hidden="true">💎</span>Up to 100 Diamonds</span>
             </div>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
-              Earn <strong className="text-foreground">10 Diamonds</strong> when an invited friend buys Daily VIP, <strong className="text-foreground">25</strong> for Weekly VIP, or <strong className="text-foreground">100</strong> for Monthly VIP. Commissions are credited after each successful purchase; signing up alone does not qualify.
+              Earn <strong className="text-foreground">25 Diamonds</strong> when an invited friend buys Weekly VIP or <strong className="text-foreground">100</strong> for Monthly VIP. Commissions are credited after each successful purchase; signing up alone does not qualify.
             </p>
             {referral.isLoading ? <Sk className="mt-4 h-12" />
               : referral.error ? <div className="mt-3 rounded-xl border border-loss/25 bg-loss/5 p-3" role="alert">
