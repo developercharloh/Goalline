@@ -32,9 +32,13 @@ import { Form } from "@/components/ui/form";
 import { adminErrMsg } from "@/lib/probet";
 import { AdminFixtureConfigurator } from "@/pages/admin-fixture-configurator";
 import {
+  CORRECT_SCORE_PACKAGE_ID,
   CUSTOM_MATCH_SELECTION,
+  formatScoreSelection,
   isPresetMatchSelection,
+  isScoreSelectionChoice,
   matchSelectionGroups,
+  parseScoreSelection,
 } from "@/lib/match-selections";
 import { USER_APP_URL } from "@/lib/portal-host";
 
@@ -53,6 +57,8 @@ const matchEditorSchema = z.object({
   awayTeam: z.string().trim().min(1, "Enter the away team.").max(120),
   selectionChoice: z.string().min(1, "Choose a prediction selection."),
   customSelection: z.string().max(120, "Selection must be 120 characters or fewer."),
+  correctScoreHome: z.string().max(2),
+  correctScoreAway: z.string().max(2),
   odds: z.string()
     .trim()
     .regex(/^\d{1,8}(\.\d{1,2})?$/, "Enter odds with up to two decimal places.")
@@ -64,6 +70,20 @@ const matchEditorSchema = z.object({
       path: ["customSelection"],
       message: "Enter the custom selection.",
     });
+  }
+  if (isScoreSelectionChoice(match.selectionChoice)) {
+    for (const [field, value] of [
+      ["correctScoreHome", match.correctScoreHome],
+      ["correctScoreAway", match.correctScoreAway],
+    ] as const) {
+      if (!/^\d{1,2}$/.test(value) || Number(value) > 99) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [field],
+          message: "Enter a score from 0 to 99.",
+        });
+      }
+    }
   }
 });
 
@@ -80,6 +100,7 @@ function packagePrice(price: number) {
 }
 
 function toEditorMatch(match: AdminTipPackage["matches"][number]) {
+  const score = parseScoreSelection(match.selection);
   const isPreset = isPresetMatchSelection(match.selection);
   return {
     id: match.id,
@@ -87,8 +108,10 @@ function toEditorMatch(match: AdminTipPackage["matches"][number]) {
     kickoff: match.kickoff,
     homeTeam: match.homeTeam,
     awayTeam: match.awayTeam,
-    selectionChoice: isPreset ? match.selection : CUSTOM_MATCH_SELECTION,
+    selectionChoice: score?.selectionChoice ?? (isPreset ? match.selection : CUSTOM_MATCH_SELECTION),
     customSelection: isPreset ? "" : match.selection,
+    correctScoreHome: score?.homeGoals ?? "",
+    correctScoreAway: score?.awayGoals ?? "",
     odds: String(match.odds),
   };
 }
@@ -220,6 +243,10 @@ function PackageEditor({ pkg, liveScores }: { pkg: AdminTipPackage; liveScores: 
     },
   });
   const matches = useFieldArray({ control: form.control, name: "matches" });
+  const correctScoreOnly = pkg.id === CORRECT_SCORE_PACKAGE_ID;
+  const selectionGroups = correctScoreOnly
+    ? matchSelectionGroups.filter((group) => group.label === "Correct score")
+    : matchSelectionGroups;
 
   function submit(values: PackageEditorValues) {
     setFormMessage("");
@@ -232,9 +259,10 @@ function PackageEditor({ pkg, liveScores }: { pkg: AdminTipPackage; liveScores: 
         kickoff: match.kickoff,
         homeTeam: match.homeTeam.trim(),
         awayTeam: match.awayTeam.trim(),
-        selection: match.selectionChoice === CUSTOM_MATCH_SELECTION
-          ? match.customSelection.trim()
-          : match.selectionChoice,
+        selection: formatScoreSelection(match.selectionChoice, match.correctScoreHome, match.correctScoreAway)
+          ?? (match.selectionChoice === CUSTOM_MATCH_SELECTION
+            ? match.customSelection.trim()
+            : match.selectionChoice),
         odds: Number(match.odds),
       })),
     };
@@ -272,7 +300,7 @@ function PackageEditor({ pkg, liveScores }: { pkg: AdminTipPackage; liveScores: 
             <h3 className="font-bold">Match details</h3>
             <button
               type="button"
-              onClick={() => matches.append({ matchDate: "", kickoff: "", homeTeam: "", awayTeam: "", selectionChoice: "", customSelection: "", odds: "" })}
+              onClick={() => matches.append({ matchDate: "", kickoff: "", homeTeam: "", awayTeam: "", selectionChoice: "", customSelection: "", correctScoreHome: "", correctScoreAway: "", odds: "" })}
               className="flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-xs font-bold hover:bg-secondary"
               data-testid={`button-add-match-${pkg.id}`}
             >
@@ -282,6 +310,7 @@ function PackageEditor({ pkg, liveScores }: { pkg: AdminTipPackage; liveScores: 
           {matches.fields.length === 0 && <p className="rounded-xl bg-background/40 p-3 text-sm text-muted-foreground">No matches saved. Tap “Add match manually” to enter the date, teams, prediction, and odds. This works even when fixture suggestions are unavailable.</p>}
           {matches.fields.map((field, index) => {
             const errors = form.formState.errors.matches?.[index];
+            const selectionChoice = form.watch(`matches.${index}.selectionChoice`);
             const savedMatchId = form.watch(`matches.${index}.id`);
             const savedMatch = pkg.matches.find((match) => match.id === savedMatchId);
             return (
@@ -307,18 +336,30 @@ function PackageEditor({ pkg, liveScores }: { pkg: AdminTipPackage; liveScores: 
                   <label className="grid gap-1 text-xs font-semibold">Prediction selection
                     <select {...form.register(`matches.${index}.selectionChoice`)} className="rounded-xl border border-border bg-background/70 px-3 py-2.5 text-sm" data-testid={`select-match-selection-${pkg.id}-${index}`}>
                       <option value="">Choose a selection</option>
-                      {matchSelectionGroups.map((group) => (
+                      {selectionGroups.map((group) => (
                         <optgroup key={group.label} label={group.label}>
                           {group.options.map((option) => (
                             <option key={option.value} value={option.value}>{option.label}</option>
                           ))}
                         </optgroup>
                       ))}
-                      <option value={CUSTOM_MATCH_SELECTION}>Other / custom selection</option>
+                      {!correctScoreOnly && <option value={CUSTOM_MATCH_SELECTION}>Other / custom selection</option>}
                     </select>
                     {errors?.selectionChoice?.message && <span className="text-loss">{errors.selectionChoice.message}</span>}
                   </label>
-                  {form.watch(`matches.${index}.selectionChoice`) === CUSTOM_MATCH_SELECTION && (
+                  {isScoreSelectionChoice(selectionChoice) && (
+                    <>
+                      <label className="grid gap-1 text-xs font-semibold">Home goals
+                        <input type="number" inputMode="numeric" min="0" max="99" step="1" {...form.register(`matches.${index}.correctScoreHome`)} className="rounded-xl border border-border bg-background/70 px-3 py-2.5 text-sm" data-testid={`input-correct-score-home-${pkg.id}-${index}`} />
+                        {errors?.correctScoreHome?.message && <span className="text-loss">{errors.correctScoreHome.message}</span>}
+                      </label>
+                      <label className="grid gap-1 text-xs font-semibold">Away goals
+                        <input type="number" inputMode="numeric" min="0" max="99" step="1" {...form.register(`matches.${index}.correctScoreAway`)} className="rounded-xl border border-border bg-background/70 px-3 py-2.5 text-sm" data-testid={`input-correct-score-away-${pkg.id}-${index}`} />
+                        {errors?.correctScoreAway?.message && <span className="text-loss">{errors.correctScoreAway.message}</span>}
+                      </label>
+                    </>
+                  )}
+                  {selectionChoice === CUSTOM_MATCH_SELECTION && !correctScoreOnly && (
                     <label className="grid gap-1 text-xs font-semibold">Custom selection
                       <input maxLength={120} {...form.register(`matches.${index}.customSelection`)} placeholder="Enter the pick for this match" className="rounded-xl border border-border bg-background/70 px-3 py-2.5 text-sm" data-testid={`input-custom-selection-${pkg.id}-${index}`} />
                       {errors?.customSelection?.message && <span className="text-loss">{errors.customSelection.message}</span>}

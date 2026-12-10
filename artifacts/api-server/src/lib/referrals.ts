@@ -6,6 +6,7 @@ const referralCommissionByPackage: Readonly<Record<string, number>> = {
   "daily-vip": 10,
   "weekly-premium-vip": 25,
   "monthly-vip": 100,
+  "monthly-correct-score-vip": 100,
 };
 
 export function getReferralCommissionDiamonds(packageId: string): number {

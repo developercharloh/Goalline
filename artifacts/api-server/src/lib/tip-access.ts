@@ -5,6 +5,7 @@ const packageDurationsInDays: Record<string, number> = {
   "daily-vip": 1,
   "weekly-premium-vip": 7,
   "monthly-vip": 30,
+  "monthly-correct-score-vip": 30,
   "weekly-multibet": 7,
 };
 

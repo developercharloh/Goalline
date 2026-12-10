@@ -1,4 +1,36 @@
 export const CUSTOM_MATCH_SELECTION = "__custom_match_selection__";
+export const CORRECT_SCORE_SELECTION = "__correct_score_selection__";
+export const HALF_TIME_CORRECT_SCORE_SELECTION = "__half_time_correct_score_selection__";
+
+export const CORRECT_SCORE_PACKAGE_ID = "monthly-correct-score-vip";
+
+export function isScoreSelectionChoice(value: string): boolean {
+  return value === CORRECT_SCORE_SELECTION || value === HALF_TIME_CORRECT_SCORE_SELECTION;
+}
+
+export function parseScoreSelection(value: string): {
+  selectionChoice: typeof CORRECT_SCORE_SELECTION | typeof HALF_TIME_CORRECT_SCORE_SELECTION;
+  homeGoals: string;
+  awayGoals: string;
+} | null {
+  const match = /^(Correct score|Half-time correct score):\s*(\d{1,2})[:-](\d{1,2})$/.exec(value);
+  if (!match) return null;
+  return {
+    selectionChoice: match[1] === "Correct score" ? CORRECT_SCORE_SELECTION : HALF_TIME_CORRECT_SCORE_SELECTION,
+    homeGoals: match[2]!,
+    awayGoals: match[3]!,
+  };
+}
+
+export function formatScoreSelection(selectionChoice: string, homeGoals: string, awayGoals: string): string | null {
+  if (!isScoreSelectionChoice(selectionChoice)) return null;
+  if (!/^\d{1,2}$/.test(homeGoals) || !/^\d{1,2}$/.test(awayGoals)) return null;
+  const home = Number(homeGoals);
+  const away = Number(awayGoals);
+  if (home > 99 || away > 99) return null;
+  const prefix = selectionChoice === CORRECT_SCORE_SELECTION ? "Correct score" : "Half-time correct score";
+  return `${prefix}: ${home}:${away}`;
+}
 
 export const matchSelectionGroups = [
   {
@@ -58,9 +90,8 @@ export const matchSelectionGroups = [
   {
     label: "Correct score",
     options: [
-      "0-0", "1-0", "0-1", "1-1", "2-0", "0-2", "2-1", "1-2",
-      "2-2", "3-0", "0-3", "3-1", "1-3", "3-2", "2-3", "3-3",
-    ].map((score) => ({ value: `Correct score: ${score}`, label: score })),
+      { value: CORRECT_SCORE_SELECTION, label: "Enter any home:away score" },
+    ],
   },
   {
     label: "Half-time / full-time",
@@ -69,8 +100,9 @@ export const matchSelectionGroups = [
   },
   {
     label: "Half-time correct score",
-    options: ["0-0", "1-0", "0-1", "1-1", "2-0", "0-2", "2-1", "1-2", "2-2"]
-      .map((score) => ({ value: `Half-time correct score: ${score}`, label: score })),
+    options: [
+      { value: HALF_TIME_CORRECT_SCORE_SELECTION, label: "Enter any home:away score" },
+    ],
   },
   {
     label: "Multi-score",
@@ -85,7 +117,7 @@ export const matchSelectionGroups = [
 const presetSelections = new Set(matchSelectionGroups.flatMap((group) => group.options.map((option) => option.value)));
 
 export function isPresetMatchSelection(value: string): boolean {
-  return presetSelections.has(value);
+  return presetSelections.has(value) || parseScoreSelection(value) !== null;
 }
 
 export function formatMatchSelection(value: string, homeTeam: string, awayTeam: string): string {

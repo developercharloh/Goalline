@@ -19,8 +19,10 @@ test("daily and monthly VIP access use their own expiry periods", () => {
   const purchasedAt = new Date("2026-11-01T12:00:00.000Z");
   const dailyExpiry = tipAccessExpiresAt(purchasedAt, "daily-vip");
   const monthlyExpiry = tipAccessExpiresAt(purchasedAt, "monthly-vip");
+  const correctScoreExpiry = tipAccessExpiresAt(purchasedAt, "monthly-correct-score-vip");
   assert.equal(dailyExpiry.getTime() - purchasedAt.getTime(), 24 * 60 * 60 * 1000);
   assert.equal(monthlyExpiry.getTime() - purchasedAt.getTime(), 30 * 24 * 60 * 60 * 1000);
+  assert.equal(correctScoreExpiry.getTime() - purchasedAt.getTime(), 30 * 24 * 60 * 60 * 1000);
   assert.equal(
     hasActiveTipAccess({ createdAt: purchasedAt, packageId: "daily-vip" }, 4000, dailyExpiry),
     false,

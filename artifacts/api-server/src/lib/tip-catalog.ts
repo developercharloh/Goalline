@@ -1,6 +1,8 @@
 import { and, ne, notInArray } from "drizzle-orm";
 import { db, tipPackages } from "@workspace/db";
 
+export const CORRECT_SCORE_PACKAGE_ID = "monthly-correct-score-vip";
+
 export const vipTipPackages = [
   {
     id: "weekly-premium-vip",
@@ -15,6 +17,14 @@ export const vipTipPackages = [
     title: "Monthly VIP",
     description: "VIP predictions for 30 days.",
     price: 300,
+    durationDays: 30,
+    bestValue: false,
+  },
+  {
+    id: CORRECT_SCORE_PACKAGE_ID,
+    title: "Monthly Correct Score",
+    description: "Exact correct-score predictions for 30 days.",
+    price: 7000,
     durationDays: 30,
     bestValue: false,
   },

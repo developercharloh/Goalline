@@ -40,7 +40,7 @@ import {
 } from "@workspace/api-zod";
 import { randomBytes, randomUUID } from "node:crypto";
 import { hashPassword, publicAccount } from "../lib/account-session.js";
-import { ensureTipCatalogSeed, vipPackageMetadata, vipTipPackageIds } from "../lib/tip-catalog.js";
+import { CORRECT_SCORE_PACKAGE_ID, ensureTipCatalogSeed, vipPackageMetadata, vipTipPackageIds } from "../lib/tip-catalog.js";
 import { requireAdmin } from "../lib/admin-access.js";
 import { calculateWalletAdjustmentBalance } from "../lib/user-wallet-adjustments.js";
 import { configureUpcomingFixtures, FixtureProviderError, getFootballDataLiveScores, type FootballDataLiveScore } from "../lib/football-data.js";
@@ -776,6 +776,11 @@ router.patch("/admin/tip-packages/:id", async (req, res): Promise<void> => {
   }
   if (input.data.matches.some((match) => !match.homeTeam.trim() || !match.awayTeam.trim() || !match.selection.trim())) {
     res.status(400).json({ error: "Each match needs two teams and a prediction selection." });
+    return;
+  }
+  if (params.data.id === CORRECT_SCORE_PACKAGE_ID &&
+    input.data.matches.some((match) => !/^Correct score: \d{1,2}:\d{1,2}$/.test(match.selection))) {
+    res.status(400).json({ error: "Monthly Correct Score accepts full-time correct-score picks only." });
     return;
   }
   const requestedIds = input.data.matches.flatMap((match) => match.id ? [match.id] : []);

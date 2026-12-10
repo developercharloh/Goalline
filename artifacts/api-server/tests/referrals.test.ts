@@ -6,6 +6,7 @@ test("VIP referral commissions match the package schedule", () => {
   assert.equal(getReferralCommissionDiamonds("daily-vip"), 10);
   assert.equal(getReferralCommissionDiamonds("weekly-premium-vip"), 25);
   assert.equal(getReferralCommissionDiamonds("monthly-vip"), 100);
+  assert.equal(getReferralCommissionDiamonds("monthly-correct-score-vip"), 100);
 });
 
 test("unrecognized packages do not create a commission", () => {

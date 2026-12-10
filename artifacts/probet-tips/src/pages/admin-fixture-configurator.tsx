@@ -12,11 +12,20 @@ import {
 } from "@workspace/api-client-react";
 import { Check, LoaderCircle, RefreshCw } from "lucide-react";
 import { adminErrMsg } from "@/lib/probet";
-import { matchSelectionGroups } from "@/lib/match-selections";
+import {
+  CORRECT_SCORE_PACKAGE_ID,
+  CORRECT_SCORE_SELECTION,
+  formatScoreSelection,
+  isScoreSelectionChoice,
+  matchSelectionGroups,
+  parseScoreSelection,
+} from "@/lib/match-selections";
 
 type FixtureDraft = FixtureSuggestion & {
   packageId: string;
   selection: string;
+  correctScoreHome: string;
+  correctScoreAway: string;
   odds: string;
 };
 
@@ -25,7 +34,10 @@ function fixtureKey(fixture: Pick<FixtureSuggestion, "matchDate" | "kickoff" | "
 }
 
 function isSelectionSupported(selection: string | null): selection is string {
-  return !!selection && matchSelectionGroups.some((group) => group.options.some((option) => option.value === selection));
+  return !!selection && (
+    parseScoreSelection(selection) !== null ||
+    matchSelectionGroups.some((group) => group.options.some((option) => option.value === selection))
+  );
 }
 
 function todayInNairobi(): string {
@@ -71,6 +83,8 @@ export function AdminFixtureConfigurator({ packages }: { packages: AdminTipPacka
           ...fixture,
           packageId: defaultPackageId,
           selection: isSelectionSupported(fixture.suggestedSelection) ? fixture.suggestedSelection : "",
+          correctScoreHome: "",
+          correctScoreAway: "",
           odds: "",
         })));
         setMessage(result.fixtures.length
@@ -98,15 +112,21 @@ export function AdminFixtureConfigurator({ packages }: { packages: AdminTipPacka
       setMessage("This match has already been added to a package.");
       return;
     }
-    if (!fixture.packageId || !fixture.selection || !Number.isFinite(Number(fixture.odds)) ||
+    const scoreSelection = formatScoreSelection(fixture.selection, fixture.correctScoreHome, fixture.correctScoreAway);
+    const selection = scoreSelection ?? fixture.selection;
+    if (!fixture.packageId || !selection || (isScoreSelectionChoice(fixture.selection) && !scoreSelection) || !Number.isFinite(Number(fixture.odds)) ||
       Number(fixture.odds) < 1.01 || Number(fixture.odds) > 100_000) {
-      setMessage("Choose a package and prediction, then enter valid odds for this match.");
+      setMessage("Choose a package and prediction, enter both correct-score values if needed, and enter valid odds.");
       return;
     }
 
     const pkg = packages.find((item) => item.id === fixture.packageId);
     if (!pkg) {
       setMessage("The selected VIP package could not be found. Reload and try again.");
+      return;
+    }
+    if (pkg.id === CORRECT_SCORE_PACKAGE_ID && !/^Correct score: \d{1,2}:\d{1,2}$/.test(selection)) {
+      setMessage("Monthly Correct Score accepts full-time correct-score picks only.");
       return;
     }
 
@@ -128,7 +148,7 @@ export function AdminFixtureConfigurator({ packages }: { packages: AdminTipPacka
           kickoff: fixture.kickoff,
           homeTeam: fixture.homeTeam,
           awayTeam: fixture.awayTeam,
-          selection: fixture.selection,
+          selection,
           odds: Number(fixture.odds),
         },
       ];
@@ -253,6 +273,9 @@ export function AdminFixtureConfigurator({ packages }: { packages: AdminTipPacka
               const alreadyAdded = existingFixtureKeys.has(fixtureKey(fixture)) || !!savedPackageByFixtureId[fixture.fixtureId];
               const savedPackageTitle = savedPackageByFixtureId[fixture.fixtureId] ?? savedPackage?.title;
               const isSaving = savingFixtureId === fixture.fixtureId;
+              const selectionGroups = fixture.packageId === CORRECT_SCORE_PACKAGE_ID
+                ? matchSelectionGroups.filter((group) => group.label === "Correct score")
+                : matchSelectionGroups;
               return (
                 <fieldset
                   key={fixture.fixtureId}
@@ -277,7 +300,17 @@ export function AdminFixtureConfigurator({ packages }: { packages: AdminTipPacka
                         VIP package
                         <select
                           value={fixture.packageId}
-                          onChange={(event) => updateFixture(fixture.fixtureId, { packageId: event.target.value })}
+                          onChange={(event) => {
+                            const packageId = event.target.value;
+                            updateFixture(fixture.fixtureId, {
+                              packageId,
+                              selection: packageId === CORRECT_SCORE_PACKAGE_ID
+                                ? CORRECT_SCORE_SELECTION
+                                : isScoreSelectionChoice(fixture.selection) ? "" : fixture.selection,
+                              correctScoreHome: "",
+                              correctScoreAway: "",
+                            });
+                          }}
                           className="rounded-lg border border-border bg-background/70 px-3 py-2.5 text-sm"
                           data-testid={`select-configured-package-${fixture.fixtureId}`}
                         >
@@ -293,13 +326,47 @@ export function AdminFixtureConfigurator({ packages }: { packages: AdminTipPacka
                           data-testid={`select-configured-selection-${fixture.fixtureId}`}
                         >
                           <option value="">Choose a selection</option>
-                          {matchSelectionGroups.map((group) => (
+                          {selectionGroups.map((group) => (
                             <optgroup key={group.label} label={group.label}>
                               {group.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                             </optgroup>
                           ))}
                         </select>
                       </label>
+                      {isScoreSelectionChoice(fixture.selection) && (
+                        <div className="grid gap-3 sm:col-span-3 sm:grid-cols-2">
+                          <label className="grid gap-1 text-xs font-semibold">
+                            Home goals
+                            <input
+                              type="number"
+                              inputMode="numeric"
+                              min="0"
+                              max="99"
+                              step="1"
+                              value={fixture.correctScoreHome}
+                              onChange={(event) => updateFixture(fixture.fixtureId, { correctScoreHome: event.target.value })}
+                              placeholder="0 to 99"
+                              className="rounded-lg border border-border bg-background/70 px-3 py-2.5 text-sm"
+                              data-testid={`input-configured-score-home-${fixture.fixtureId}`}
+                            />
+                          </label>
+                          <label className="grid gap-1 text-xs font-semibold">
+                            Away goals
+                            <input
+                              type="number"
+                              inputMode="numeric"
+                              min="0"
+                              max="99"
+                              step="1"
+                              value={fixture.correctScoreAway}
+                              onChange={(event) => updateFixture(fixture.fixtureId, { correctScoreAway: event.target.value })}
+                              placeholder="0 to 99"
+                              className="rounded-lg border border-border bg-background/70 px-3 py-2.5 text-sm"
+                              data-testid={`input-configured-score-away-${fixture.fixtureId}`}
+                            />
+                          </label>
+                        </div>
+                      )}
                       <label className="grid gap-1 text-xs font-semibold">
                         Odds (check before saving)
                         <input
